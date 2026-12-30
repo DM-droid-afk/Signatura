@@ -243,6 +243,15 @@ Completado y comprobado en sesiones anteriores:
   la portada del libro se sube con selector de archivo o arrastre, se importa a
   assets/ y la vista previa del modal y las miniaturas del inicio muestran el
   fondo real (ProjectSummary incluye cover_image como data URL).
+- Paneles laterales: al colapsar la columna del grid pasa a 0px, el contenido
+  interno se oculta con overflow/opacity/visibility y la pestaña queda fuera del
+  contenedor recortado con z-index 80 (por encima del editor, por debajo de
+  modales 100, avisos 120, tutorial 160 e intro 200).
+- Actualizaciones: la app consulta la última release de
+  github.com/DM-droid-afk/Signatura (API pública, 404 = sin releases) y, si hay
+  versión nueva, muestra aviso y abre https://signatura.site.je/ con el plugin
+  opener (permiso opener:default en capabilities). Lógica en src/lib/updates.ts.
+- README.md en español con descripción, curiosidades, web oficial y desarrollo.
 - Icono de aplicación de Windows.
 - Build frontend aprobado.
 - Pruebas núcleo aprobadas en el último control conocido: 42 pruebas.

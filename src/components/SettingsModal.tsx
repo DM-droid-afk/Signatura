@@ -1,19 +1,30 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import {
   BookOpen,
+  Check,
   Database,
+  Download,
+  ExternalLink,
   Gauge,
   Keyboard,
   Layout,
+  LoaderCircle,
   PenLine,
+  RefreshCw,
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
+import { errorMessage, isTauriRuntime } from '../api';
 import { useSettings } from '../lib/SettingsContext';
 import { LANGUAGE_OPTIONS, type FocusHide, type SmartQuotes, type ThemeSetting } from '../lib/settings';
+import {
+  APP_VERSION,
+  OFFICIAL_SITE,
+  checkForUpdates,
+  type UpdateCheck,
+} from '../lib/updates';
 import { Modal } from './Modal';
-
-const APP_VERSION = '0.1.0';
 
 const CHANGELOG: { version: string; date: string; notes: string[] }[] = [
   {
@@ -115,6 +126,53 @@ interface SettingsModalProps {
 export function SettingsModal({ onClose, onReplayTour }: SettingsModalProps) {
   const { settings, update, reset } = useSettings();
   const [tab, setTab] = useState<'editor' | 'interfaz' | 'archivos' | 'datos' | 'general'>('editor');
+
+  // Comprobación de actualizaciones contra la última release del repositorio.
+  const [updateStatus, setUpdateStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheck | null>(null);
+  const [updateError, setUpdateError] = useState('');
+  const [openError, setOpenError] = useState('');
+
+  const runUpdateCheck = async () => {
+    setUpdateStatus('loading');
+    setUpdateError('');
+    try {
+      const result = await checkForUpdates(APP_VERSION);
+      setUpdateInfo(result);
+      setUpdateStatus('done');
+    } catch (reason) {
+      setUpdateInfo(null);
+      setUpdateError(errorMessage(reason));
+      setUpdateStatus('error');
+    }
+  };
+
+  // Se consulta al entrar en la pestaña General (y se puede repetir a mano).
+  useEffect(() => {
+    if (tab !== 'general' || updateStatus !== 'idle') return;
+    void runUpdateCheck();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, updateStatus]);
+
+  const openOfficialSite = async () => {
+    setOpenError('');
+    try {
+      if (isTauriRuntime()) {
+        await openUrl(OFFICIAL_SITE);
+      } else {
+        window.open(OFFICIAL_SITE, '_blank', 'noopener,noreferrer');
+      }
+    } catch (reason) {
+      setOpenError(`No se pudo abrir el navegador: ${errorMessage(reason)}`);
+    }
+  };
+
+  const formatReleaseDate = (iso: string): string => {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+  };
 
   return (
     <Modal
@@ -398,12 +456,90 @@ export function SettingsModal({ onClose, onReplayTour }: SettingsModalProps) {
             <>
               <Section icon={<Sparkles size={15} />} title="Actualizaciones">
                 <div className="settings-about">
-                  <div className="settings-version">
-                    <BookOpen size={15} />
-                    <span>
-                      Signatura <strong>{APP_VERSION}</strong>
-                    </span>
+                  <div className="settings-update">
+                    <div className="settings-version">
+                      <BookOpen size={15} />
+                      <span>
+                        Signatura <strong>{APP_VERSION}</strong>
+                      </span>
+                    </div>
+                    <div className="settings-update-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={updateStatus === 'loading'}
+                        onClick={() => void runUpdateCheck()}
+                      >
+                        {updateStatus === 'loading' ? (
+                          <LoaderCircle size={14} className="spin" />
+                        ) : (
+                          <RefreshCw size={14} />
+                        )}
+                        {updateStatus === 'loading' ? 'Buscando…' : 'Buscar actualizaciones'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => void openOfficialSite()}
+                      >
+                        <ExternalLink size={14} /> Web oficial
+                      </button>
+                    </div>
                   </div>
+
+                  {updateStatus === 'done' && updateInfo?.kind === 'available' && (
+                    <div className="settings-update-banner is-available">
+                      <Download size={16} />
+                      <div>
+                        <strong>Nueva versión disponible: v{updateInfo.latestVersion}</strong>
+                        <span>
+                          {formatReleaseDate(updateInfo.publishedAt)
+                            ? `Publicada el ${formatReleaseDate(updateInfo.publishedAt)}. `
+                            : ''}
+                          Descarga la actualización desde la web oficial de Signatura.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => void openOfficialSite()}
+                      >
+                        <Download size={14} /> Descargar actualización
+                      </button>
+                    </div>
+                  )}
+                  {updateStatus === 'done' && updateInfo?.kind === 'latest' && (
+                    <div className="settings-update-banner is-latest">
+                      <Check size={16} />
+                      <div>
+                        <strong>Estás al día</strong>
+                        <span>La última versión publicada es v{updateInfo.latestVersion}.</span>
+                      </div>
+                    </div>
+                  )}
+                  {updateStatus === 'done' && updateInfo?.kind === 'none' && (
+                    <div className="settings-update-banner">
+                      <Sparkles size={16} />
+                      <div>
+                        <strong>Todavía no hay versiones publicadas</strong>
+                        <span>Cuando se publique una release aparecerá aquí el aviso.</span>
+                      </div>
+                    </div>
+                  )}
+                  {updateStatus === 'error' && (
+                    <div className="settings-update-banner is-error">
+                      <ExternalLink size={16} />
+                      <div>
+                        <strong>No se pudo comprobar si hay actualizaciones</strong>
+                        <span>
+                          {updateError}. Puedes visitar igualmente la web oficial para ver la
+                          última versión.
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {openError && <p className="settings-update-error">{openError}</p>}
+
                   {CHANGELOG.map((release) => (
                     <div key={release.version} className="settings-changelog">
                       <div className="settings-changelog-head">

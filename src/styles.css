@@ -239,25 +239,34 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 .save-indicator[data-state="error"] .save-dot { background: var(--danger); }
 .focus-label { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 11px; }
 .workbench { display: grid; grid-template-columns: 252px minmax(330px, 1fr) 244px; min-height: 0; overflow: hidden; transition: grid-template-columns .26s cubic-bezier(.4, 0, .2, 1); }
-.workbench.left-closed { grid-template-columns: 18px minmax(330px, 1fr) 244px; }
-.workbench.right-closed { grid-template-columns: 252px minmax(330px, 1fr) 18px; }
-.workbench.left-closed.right-closed { grid-template-columns: 18px minmax(330px, 1fr) 18px; }
+/* Al colapsar, la columna pasa a 0px de verdad: el editor ocupa todo el ancho. */
+.workbench.left-closed { grid-template-columns: 0 minmax(330px, 1fr) 244px; }
+.workbench.right-closed { grid-template-columns: 252px minmax(330px, 1fr) 0; }
+.workbench.left-closed.right-closed { grid-template-columns: 0 minmax(330px, 1fr) 0; }
 /* Pestaña lateral para ocultar/mostrar cada panel.
-   Cuando el panel está abierto la pestaña sobresale por fuera de su recuadro,
-   hacia el área de edición; al estar plegado ocupa la franja de 18px. */
-.panel-tab { position: absolute; top: 50%; z-index: 12; width: 18px; height: 58px; display: grid; place-items: center; padding: 0; color: var(--muted); background: var(--panel); border: 1px solid var(--line); cursor: pointer; transform: translateY(-50%); transition: color .15s, background .15s, box-shadow .2s; }
+   Vive fuera del contenedor que recorta el contenido y siempre por encima del
+   editor (z-index 80), sobresaliendo 18px hacia el área central. */
+.panel-tab { position: absolute; top: 50%; z-index: 80; width: 18px; height: 58px; display: grid; place-items: center; padding: 0; color: var(--muted); background: var(--panel); border: 1px solid var(--line); cursor: pointer; transform: translateY(-50%); transition: color .15s, background .15s, box-shadow .2s; }
 .panel-tab:hover { color: var(--accent); background: var(--accent-soft); }
 .panel-tab-left { right: 0; border-right: none; border-radius: 6px 0 0 6px; }
 .panel-tab-right { left: 0; border-left: none; border-radius: 0 6px 6px 0; }
+/* Panel abierto: la pestaña se asoma por el borde interior del panel. */
 .sidebar:not(.is-collapsed) > .panel-tab-left { right: -18px; border-right: 1px solid var(--line); border-left: none; border-radius: 0 7px 7px 0; box-shadow: 5px 0 12px -6px rgba(0, 0, 0, .28); }
 .inspector:not(.is-collapsed) > .panel-tab-right { left: -18px; border-right: none; border-left: 1px solid var(--line); border-radius: 7px 0 0 7px; box-shadow: -5px 0 12px -6px rgba(0, 0, 0, .28); }
-/* Las pestañas permanecen siempre visibles; los modales (z-index 100) quedan
-   por encima de ellas (z-index 12) sin necesidad de ocultarlas. */
+/* Panel colapsado (ancho 0): la pestaña se ancla al borde de la ventana y se
+   dibuja hacia el editor, sin que la recorte el panel ni el área central. */
+.sidebar.is-collapsed > .panel-tab-left { left: 0; right: auto; border-right: 1px solid var(--line); border-left: none; border-radius: 0 7px 7px 0; box-shadow: 5px 0 12px -6px rgba(0, 0, 0, .28); }
+.inspector.is-collapsed > .panel-tab-right { right: 0; left: auto; border-right: none; border-left: 1px solid var(--line); border-radius: 7px 0 0 7px; box-shadow: -5px 0 12px -6px rgba(0, 0, 0, .28); }
+/* Las pestañas permanecen siempre visibles; modales (100), avisos (120),
+   tutorial (160) e intro (200) siguen quedando por encima. */
 /* Animaciones apagadas desde los ajustes */
 [data-animations="off"] *, [data-animations="off"] *::before, [data-animations="off"] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 .sidebar { min-width: 0; display: flex; flex-direction: column; position: relative; overflow: visible; background: var(--panel); border-right: 1px solid var(--line); }
 /* El contenido sí se recorta dentro del panel; la pestaña queda fuera. */
-.sidebar-inner, .inspector-inner { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sidebar-inner, .inspector-inner { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; transition: opacity .15s ease; }
+/* Al colapsar no debe asomarse ni un borde del contenido interno. */
+.sidebar.is-collapsed, .inspector.is-collapsed { width: 0; min-width: 0; padding: 0; border-width: 0; overflow: visible; }
+.sidebar.is-collapsed .sidebar-inner, .inspector.is-collapsed .inspector-inner { width: 0; max-width: 0; margin: 0; padding: 0; border: 0; opacity: 0; visibility: hidden; pointer-events: none; overflow: hidden; }
 .sidebar-header { min-height: 49px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px 0 16px; border-bottom: 1px solid var(--line); }
 .sidebar-header .panel-kicker { color: var(--muted); }
 .sidebar-search { height: 34px; display: flex; align-items: center; gap: 7px; margin: 11px 10px 6px; padding: 0 8px; color: var(--faint); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; }
@@ -634,16 +643,17 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 
 @media (max-width: 1120px) {
   .workbench { grid-template-columns: 220px minmax(300px, 1fr) 205px; }
-  .workbench.left-hidden { grid-template-columns: minmax(300px, 1fr) 205px; }
-  .workbench.right-hidden { grid-template-columns: 220px minmax(300px, 1fr); }
+  .workbench.left-closed { grid-template-columns: 0 minmax(300px, 1fr) 205px; }
+  .workbench.right-closed { grid-template-columns: 220px minmax(300px, 1fr) 0; }
+  .workbench.left-closed.right-closed { grid-template-columns: 0 minmax(300px, 1fr) 0; }
   .editor-sheet { padding: 25px 32px; }
   .workbar-actions { gap: 5px; }
 }
 @media (max-width: 900px) {
   .workbench { grid-template-columns: 205px minmax(300px, 1fr); }
-  .workbench.left-hidden { grid-template-columns: minmax(300px, 1fr); }
-  .workbench.right-hidden { grid-template-columns: 205px minmax(300px, 1fr); }
-  .workbench.left-hidden.right-hidden { grid-template-columns: minmax(300px, 1fr); }
+  .workbench.left-closed { grid-template-columns: 0 minmax(300px, 1fr); }
+  .workbench.right-closed { grid-template-columns: 205px minmax(300px, 1fr); }
+  .workbench.left-closed.right-closed { grid-template-columns: 0 minmax(300px, 1fr); }
   .inspector { display: none; }
   .welcome-features { gap: 14px; }
   .welcome-main { padding-top: 48px; }
@@ -696,6 +706,16 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 .settings-about { display: grid; gap: 12px; }
 .settings-version { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; }
 .settings-version strong { color: var(--accent); }
+.settings-update { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.settings-update-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.settings-update-banner { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; font-size: 11px; line-height: 1.5; }
+.settings-update-banner > svg { flex: none; margin-top: 2px; color: var(--accent); }
+.settings-update-banner > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.settings-update-banner strong { color: var(--ink); font-size: 12px; font-weight: 600; }
+.settings-update-banner.is-available { align-items: center; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.settings-update-banner.is-latest > svg { color: #3f8a5c; }
+.settings-update-banner.is-error > svg { color: var(--danger); }
+.settings-update-error { margin: 0; color: var(--danger); font-size: 11px; }
 .settings-changelog { display: grid; gap: 6px; padding: 11px 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 .settings-changelog-head { display: flex; justify-content: space-between; color: var(--ink); font-size: 11px; }
 .settings-changelog-head span { color: var(--faint); }
