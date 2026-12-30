@@ -4,15 +4,15 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Download,
   FilePlus2,
   FolderOpen,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
+  House,
   Plus,
   RefreshCw,
+  Settings,
   Settings2,
   Sparkles,
 } from 'lucide-react';
@@ -24,22 +24,14 @@ import { Modal } from './components/Modal';
 import { NewProjectModal } from './components/NewProjectModal';
 import { ReferencesPanel } from './components/ReferencesPanel';
 import { ResearchPanel } from './components/ResearchPanel';
+import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
-import { ThemeToggle } from './components/ThemeToggle';
 import { Welcome } from './components/Welcome';
 import { useToast } from './components/Toasts';
+import { useSettings } from './lib/SettingsContext';
 import { addStats, computeStats, formatNumber } from './lib/stats';
 import { defaultSelection, findNode, mapNode } from './lib/tree';
-import {
-  addRecent,
-  applyTheme,
-  fileStem,
-  loadRecents,
-  loadTheme,
-  removeRecent,
-  saveTheme,
-  type ThemeName,
-} from './lib/storage';
+import { addRecent, fileStem, loadRecents, removeRecent } from './lib/storage';
 import { allowedChildren, KIND_DEFAULT_TITLE, KIND_LABEL } from './types';
 import type {
   DocStats,
@@ -67,7 +59,7 @@ type ExportFormat = 'pdf' | 'markdown' | 'html' | 'epub' | 'docx';
 
 export function App() {
   const toast = useToast();
-  const [theme, setTheme] = useState<ThemeName>(loadTheme);
+  const { settings } = useSettings();
   const [templates, setTemplates] = useState<TemplateInfo[]>([]);
   const [defaultDir, setDefaultDir] = useState('');
   const [recents, setRecents] = useState<RecentProject[]>(loadRecents);
@@ -82,9 +74,10 @@ export function App() {
   const [addTitle, setAddTitle] = useState('');
   const [renameTarget, setRenameTarget] = useState<OutlineNode | null>(null);
   const [renameTitle, setRenameTitle] = useState('');
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
+  const [leftOpen, setLeftOpen] = useState(settings.panelsOpenByDefault);
+  const [rightOpen, setRightOpen] = useState(settings.panelsOpenByDefault);
   const [focusMode, setFocusMode] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [typewriter, setTypewriter] = useState(false);
   const [highlightActive, setHighlightActive] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
@@ -100,15 +93,20 @@ export function App() {
   const docRevision = useRef(new Map<string, number>());
 
   useEffect(() => {
-    applyTheme(theme);
-    saveTheme(theme);
-  }, [theme]);
-
-  useEffect(() => {
     if (!isTauriRuntime()) return;
     api.listTemplates().then(setTemplates).catch((error) => toast.push('error', errorMessage(error)));
     api.defaultProjectsDir().then(setDefaultDir).catch(() => undefined);
   }, [toast]);
+
+  // Reabrir el último libro al iniciar si así se prefieren.
+  const openLastBookDone = useRef(false);
+  useEffect(() => {
+    if (openLastBookDone.current || !settings.openLastBook || !isTauriRuntime()) return;
+    openLastBookDone.current = true;
+    const last = loadRecents()[0];
+    if (last) void openProjectPath(last.path);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.openLastBook]);
 
   useEffect(() => {
     if (!focusMode) return;
@@ -160,16 +158,65 @@ export function App() {
 
   const openRecent = (entry: RecentProject) => void openProjectPath(entry.path);
 
+  // Volver al inicio: opcionalmente crea un respaldo y limpia la sesión.
+  const closeBook = async () => {
+    if (!project) return;
+    if (settings.autoBackupOnClose) {
+      try {
+        await api.createBackup(null);
+      } catch {
+        /* un fallo de respaldo no debe impedir cerrar el libro */
+      }
+    }
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    pendingDocs.current.clear();
+    setProject(null);
+    setDocuments({});
+    setSelectedId(null);
+    setPreview(null);
+    setSaveState('saved');
+    setFocusMode(false);
+  };
+
   const statsById = useMemo(() => {
     const result: Record<string, DocStats> = {};
     for (const [id, doc] of Object.entries(documents)) result[id] = computeStats(doc);
     return result;
   }, [documents]);
 
-  const totalStats = useMemo(
-    () => Object.values(statsById).reduce(addStats, EMPTY_STATS),
-    [statsById],
-  );
+  // Documentos de preliminares/apéndices que pueden excluirse del conteo.
+  const excludedFromCount = useMemo(() => {
+    const ids = new Set<string>();
+    if (!project || settings.countFrontMatter) return ids;
+    const walk = (nodes: OutlineNode[]) => {
+      for (const node of nodes) {
+        if (
+          node.kind === 'copyright' ||
+          node.kind === 'dedication' ||
+          node.kind === 'epigraph' ||
+          node.kind === 'preface' ||
+          node.kind === 'appendix'
+        ) {
+          ids.add(node.id);
+        }
+        walk(node.children);
+      }
+    };
+    walk(project.outline.nodes);
+    return ids;
+  }, [project, settings.countFrontMatter]);
+
+  const totalStats = useMemo(() => {
+    let total: DocStats = { ...EMPTY_STATS };
+    for (const [id, stats] of Object.entries(statsById)) {
+      if (excludedFromCount.has(id)) continue;
+      total = addStats(total, stats);
+    }
+    total.reading_minutes =
+      total.words > 0 ? Math.ceil(total.words / settings.readingSpeed) : 0;
+    return total;
+  }, [statsById, excludedFromCount, settings.readingSpeed]);
+
   const selectedNode = project && selectedId ? findNode(project.outline, selectedId) : null;
   const selectedDocument = selectedId ? documents[selectedId] : undefined;
   const selectedStats = selectedId ? statsById[selectedId] ?? EMPTY_STATS : EMPTY_STATS;
@@ -199,11 +246,11 @@ export function App() {
         setSaveState('error');
         toast.push('error', `No se pudo guardar el texto: ${errorMessage(error)}`);
       }
-    }, 550);
+    }, settings.autosaveDelay);
     return () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
     };
-  }, [documents, project, toast]);
+  }, [documents, project, toast, settings.autosaveDelay]);
 
   const handleDocChange = (id: string, document: ProseDoc) => {
     docRevision.current.set(id, (docRevision.current.get(id) ?? 0) + 1);
@@ -384,20 +431,17 @@ export function App() {
     }
   };
 
-  const onThemeChange = (next: ThemeName) => setTheme(next);
-
   if (!project) {
     return (
       <>
         <Welcome
           recents={recents}
           templates={templates}
-          theme={theme}
-          onThemeChange={onThemeChange}
           onNew={() => setShowNew(true)}
           onBrowse={() => void browseProject()}
           onOpenRecent={openRecent}
           onRemoveRecent={(path) => setRecents(removeRecent(path))}
+          onOpenSettings={() => setShowSettings(true)}
         />
         {showNew && (
           <NewProjectModal
@@ -410,103 +454,114 @@ export function App() {
             }}
           />
         )}
+        {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       </>
     );
   }
 
-  const hiddenPanels = focusMode;
+  // El modo enfoque decide qué oculta según los ajustes.
+  const hidePanels = focusMode && (settings.focusHide === 'panels' || settings.focusHide === 'both');
+  const hideTopbar = focusMode && (settings.focusHide === 'topbar' || settings.focusHide === 'both');
+  const hideCounter = focusMode && settings.focusHide === 'counter';
+  const leftCollapsed = !leftOpen || hidePanels;
+  const rightCollapsed = !rightOpen || hidePanels;
   return (
     <main className={`workspace ${focusMode ? 'is-focus' : ''}`}>
-      <header className="workbar">
-        <div className="workbar-brand">
-          <BrandMark size={21} />
-          <span>Signatura</span>
-          <span className="workbar-divider" />
-          <button type="button" className="book-location" title={project.root} onClick={() => toast.push('info', project.root)}>
-            <BookOpen size={14} /> {project.meta.book.title}
-            <ChevronDown size={13} />
-          </button>
-        </div>
-        <div className="workbar-actions">
-          {!hiddenPanels && (
-            <>
-              <button type="button" className="icon-btn" title="Contraer estructura" aria-label="Contraer estructura" onClick={() => setLeftOpen((value) => !value)}>
-                {leftOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
-              </button>
+      {!hideTopbar && (
+        <header className="workbar">
+          <div className="workbar-brand">
+            <BrandMark size={21} />
+            <span>Signatura</span>
+            <span className="workbar-divider" />
+            <button
+              type="button"
+              className="icon-btn"
+              title="Volver al inicio"
+              aria-label="Volver al inicio para crear u abrir otro libro"
+              onClick={() => void closeBook()}
+            >
+              <House size={16} />
+            </button>
+            <button type="button" className="book-location" title={project.root} onClick={() => toast.push('info', project.root)}>
+              <BookOpen size={14} /> {project.meta.book.title}
+              <ChevronDown size={13} />
+            </button>
+          </div>
+          <div className="workbar-actions">
+            {!hideCounter && (
               <span className="save-indicator" data-state={saveState}>
                 <span className="save-dot" />
                 {saveState === 'saving' ? 'Guardando' : saveState === 'error' ? 'Error al guardar' : 'Guardado'}
               </span>
-              <button type="button" className="icon-btn" title="Contraer inspector" aria-label="Contraer inspector" onClick={() => setRightOpen((value) => !value)}>
-                {rightOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-              </button>
-            </>
-          )}
-          {hiddenPanels && <span className="focus-label"><Sparkles size={14} /> Enfoque</span>}
-          <button type="button" className="btn btn-ghost design-trigger" onClick={() => setShowDesign(true)} title="Configurar datos y composición del libro">
-            <Settings2 size={15} /> Diseño
-          </button>
-          <div className="export-menu-wrap">
-            <button
-              type="button"
-              className="btn btn-export"
-              aria-haspopup="menu"
-              aria-expanded={exportMenuOpen}
-              onClick={() => setExportMenuOpen((value) => !value)}
-              disabled={exporting}
-            >
-              <Download size={15} /> {exporting ? 'Componiendo…' : 'Exportar'}
-              <ChevronDown size={13} />
-            </button>
-            {exportMenuOpen && (
-              <>
-                <div className="export-menu-backdrop" onClick={() => setExportMenuOpen(false)} />
-                <div className="export-menu" role="menu" aria-label="Formatos de exportación">
-                  {([
-                    ['pdf', 'PDF editorial', 'Compuesto con Typst'],
-                    ['epub', 'EPUB 3', 'Libro electrónico'],
-                    ['docx', 'DOCX', 'Documento Word editable'],
-                    ['markdown', 'Markdown', 'Texto plano enriquecido'],
-                    ['html', 'HTML', 'Documento autocontenido'],
-                  ] as [ExportFormat, string, string][]).map(([format, label, hint]) => (
-                    <button
-                      key={format}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setExportMenuOpen(false);
-                        void exportBook(format);
-                      }}
-                    >
-                      <span>{label}</span>
-                      <small>{hint}</small>
-                    </button>
-                  ))}
-                </div>
-              </>
             )}
+            {focusMode && <span className="focus-label"><Sparkles size={14} /> Enfoque</span>}
+            <button type="button" className="btn btn-ghost design-trigger" onClick={() => setShowDesign(true)} title="Configurar datos y composición del libro">
+              <Settings2 size={15} /> Diseño
+            </button>
+            <div className="export-menu-wrap">
+              <button
+                type="button"
+                className="btn btn-export"
+                aria-haspopup="menu"
+                aria-expanded={exportMenuOpen}
+                onClick={() => setExportMenuOpen((value) => !value)}
+                disabled={exporting}
+              >
+                <Download size={15} /> {exporting ? 'Componiendo…' : 'Exportar'}
+                <ChevronDown size={13} />
+              </button>
+              {exportMenuOpen && (
+                <>
+                  <div className="export-menu-backdrop" onClick={() => setExportMenuOpen(false)} />
+                  <div className="export-menu" role="menu" aria-label="Formatos de exportación">
+                    {([
+                      ['pdf', 'PDF editorial', 'Compuesto con Typst'],
+                      ['epub', 'EPUB 3', 'Libro electrónico'],
+                      ['docx', 'DOCX', 'Documento Word editable'],
+                      ['markdown', 'Markdown', 'Texto plano enriquecido'],
+                      ['html', 'HTML', 'Documento autocontenido'],
+                    ] as [ExportFormat, string, string][]).map(([format, label, hint]) => (
+                      <button
+                        key={format}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          void exportBook(format);
+                        }}
+                      >
+                        <span>{label}</span>
+                        <small>{hint}</small>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+            <button type="button" className="icon-btn" title="Ajustes" aria-label="Abrir ajustes" onClick={() => setShowSettings(true)}>
+              <Settings size={16} />
+            </button>
           </div>
-          <ThemeToggle theme={theme} onChange={onThemeChange} />
-        </div>
-      </header>
+        </header>
+      )}
 
-      <div className={`workbench ${leftOpen && !hiddenPanels ? '' : 'left-hidden'} ${rightOpen && !hiddenPanels ? '' : 'right-hidden'}`}>
-        {leftOpen && !hiddenPanels && (
-          <Sidebar
-            outline={project.outline}
-            documents={documents}
-            research={project.research}
-            selectedId={selectedId}
-            statsById={statsById}
-            totalStats={totalStats}
-            onSelect={setSelectedId}
-            onAdd={startAdd}
-            onRename={startRename}
-            onDelete={(node) => void deleteNode(node)}
-            onMove={(id, parentId, index) => void moveNode(id, parentId, index)}
-            onOpenResearch={openResearch}
-          />
-        )}
+      <div className={`workbench ${leftCollapsed ? 'left-closed' : ''} ${rightCollapsed ? 'right-closed' : ''}`}>
+        <Sidebar
+          outline={project.outline}
+          documents={documents}
+          research={project.research}
+          selectedId={selectedId}
+          statsById={statsById}
+          totalStats={totalStats}
+          onSelect={setSelectedId}
+          onAdd={startAdd}
+          onRename={startRename}
+          onDelete={(node) => void deleteNode(node)}
+          onMove={(id, parentId, index) => void moveNode(id, parentId, index)}
+          onOpenResearch={openResearch}
+          isCollapsed={leftCollapsed}
+          onToggle={() => setLeftOpen((value) => !value)}
+        />
 
         <section className="center-stage">
           {selectedNode ? (
@@ -521,6 +576,13 @@ export function App() {
               zen={focusMode}
               typewriter={typewriter}
               highlightActive={highlightActive}
+              dimOpacity={settings.dimOpacity}
+              typewriterOffset={settings.typewriterOffset}
+              spellcheck={settings.spellcheck}
+              spellcheckLanguage={settings.spellcheckLanguage}
+              smartQuotes={settings.smartQuotes}
+              smartEllipsis={settings.smartEllipsis}
+              smartDash={settings.smartDash}
               onToggleTypewriter={() => setTypewriter((value) => !value)}
               onToggleHighlight={() => setHighlightActive((value) => !value)}
               onDocChange={handleDocChange}
@@ -538,12 +600,21 @@ export function App() {
           )}
         </section>
 
-        {rightOpen && !hiddenPanels && (
-          <aside className="inspector" aria-label="Panel de información">
-            <div className="inspector-heading">
-              <span className="panel-kicker">Libro</span>
-              <span className="inspector-path" title={project.root}>{fileStem(project.root)}</span>
-            </div>
+        <aside className="inspector" aria-label="Panel de información">
+          <button
+            type="button"
+            className="panel-tab panel-tab-right"
+            title={rightCollapsed ? 'Mostrar inspector' : 'Ocultar inspector'}
+            aria-label={rightCollapsed ? 'Mostrar inspector' : 'Ocultar inspector'}
+            aria-expanded={!rightCollapsed}
+            onClick={() => setRightOpen((value) => !value)}
+          >
+            {rightCollapsed ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+          </button>
+          <div className="inspector-heading">
+            <span className="panel-kicker">Libro</span>
+            <span className="inspector-path" title={project.root}>{fileStem(project.root)}</span>
+          </div>
             <div className="inspector-tabs" role="tablist" aria-label="Secciones del inspector">
               {([
                 ['libro', 'Libro'],
@@ -613,8 +684,7 @@ export function App() {
               <span><Check size={13} /> Archivos en tu equipo</span>
               <button type="button" className="text-action" onClick={() => void browseProject()}><FolderOpen size={13} /> Abrir otro libro</button>
             </div>
-          </aside>
-        )}
+        </aside>
       </div>
 
       <footer className="statusbar">
@@ -672,6 +742,8 @@ export function App() {
           }}
         />
       )}
+
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
     </main>
   );
 }

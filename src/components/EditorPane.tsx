@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ClipboardEvent as ReactClipboardEvent,
   type DragEvent as ReactDragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -70,6 +71,7 @@ import {
   type ImageAttrs,
   type ImageEditInfo,
 } from '../lib/images';
+import { SmartTypography, type SmartQuotesOption } from '../lib/smartTypography';
 import { useToast } from './Toasts';
 
 // ---------------------------------------------------------------------------
@@ -87,6 +89,13 @@ interface EditorPaneProps {
   zen: boolean;
   typewriter: boolean;
   highlightActive: boolean;
+  dimOpacity: number;
+  typewriterOffset: number;
+  spellcheck: boolean;
+  spellcheckLanguage: string;
+  smartQuotes: SmartQuotesOption;
+  smartEllipsis: boolean;
+  smartDash: boolean;
   onToggleTypewriter: () => void;
   onToggleHighlight: () => void;
   onDocChange: (id: string, doc: ProseDoc) => void;
@@ -414,6 +423,13 @@ function RichDocument({
   zen,
   typewriter,
   highlightActive,
+  dimOpacity,
+  typewriterOffset,
+  spellcheck,
+  spellcheckLanguage,
+  smartQuotes,
+  smartEllipsis,
+  smartDash,
   onToggleTypewriter,
   onToggleHighlight,
   onDocChange,
@@ -437,6 +453,11 @@ function RichDocument({
   typewriterRef.current = typewriter;
   const highlightRef = useRef(highlightActive);
   highlightRef.current = highlightActive;
+  // Ajustes leídos en vivo por la tipografía inteligente y el typewriter.
+  const smartStateRef = useRef({ quotes: smartQuotes, ellipsis: smartEllipsis, dash: smartDash });
+  smartStateRef.current = { quotes: smartQuotes, ellipsis: smartEllipsis, dash: smartDash };
+  const typewriterOffsetRef = useRef(typewriterOffset);
+  typewriterOffsetRef.current = typewriterOffset;
 
   const [, setTick] = useState(0);
   const rerender = useCallback(() => setTick((value) => value + 1), []);
@@ -550,6 +571,9 @@ function RichDocument({
         onEdit: (image) => openImageEditorRef.current(image),
       }),
       Citation,
+      SmartTypography.configure({
+        getState: () => smartStateRef.current,
+      }),
     ],
     [placeholder],
   );
@@ -562,8 +586,8 @@ function RichDocument({
     editorProps: {
       attributes: {
         class: 'tiptap-editor',
-        spellcheck: 'true',
-        lang: 'es',
+        spellcheck: spellcheck ? 'true' : 'false',
+        lang: spellcheckLanguage,
       },
     },
     onUpdate: ({ editor: current }) => {
@@ -610,7 +634,7 @@ function RichDocument({
     try {
       const coords = editor.view.coordsAtPos(editor.state.selection.head);
       const rect = container.getBoundingClientRect();
-      const targetY = rect.top + container.clientHeight * 0.42;
+      const targetY = rect.top + container.clientHeight * typewriterOffsetRef.current;
       const delta = coords.top - targetY;
       if (Math.abs(delta) > 28) {
         container.scrollTop += delta;
@@ -652,6 +676,13 @@ function RichDocument({
       requestAnimationFrame(() => updateActiveParagraph());
     }
   }, [highlightActive, updateActiveParagraph]);
+
+  // El corrector y el idioma se aplican en vivo sin recrear el editor.
+  useEffect(() => {
+    if (!editor) return;
+    editor.view.dom.setAttribute('spellcheck', spellcheck ? 'true' : 'false');
+    editor.view.dom.setAttribute('lang', spellcheckLanguage);
+  }, [editor, spellcheck, spellcheckLanguage]);
 
   // ------------------------------------------------------------------
   // Enlaces (Ctrl/⌘ + K)
@@ -1574,7 +1605,10 @@ function RichDocument({
       )}
 
       <div className="editor-scroll" ref={scrollRef}>
-        <div className="editor-sheet">
+        <div
+          className="editor-sheet"
+          style={{ '--dim-opacity': dimOpacity } as CSSProperties}
+        >
           <EditorContent
             editor={editor}
             className={`editor-content ${highlightActive ? 'is-highlighting' : ''}`}

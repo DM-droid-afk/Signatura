@@ -12,6 +12,7 @@ import {
 import {
   BookOpen,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   EyeOff,
   FilePlus,
@@ -48,6 +49,9 @@ interface SidebarProps {
   onDelete: (node: OutlineNode) => void;
   onMove: (id: string, parentId: string | null, index: number) => void;
   onOpenResearch: (id: string) => void;
+  /** Si el panel está colapsado (controla la pestaña lateral). */
+  isCollapsed: boolean;
+  onToggle: () => void;
 }
 
 type DropZone = 'before' | 'after' | 'inside';
@@ -83,6 +87,8 @@ export function Sidebar({
   onDelete,
   onMove,
   onOpenResearch,
+  isCollapsed,
+  onToggle,
 }: SidebarProps) {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -392,7 +398,17 @@ export function Sidebar({
   };
 
   return (
-    <aside className="sidebar" aria-label="Estructura del libro">
+    <aside className={`sidebar ${isCollapsed ? 'is-collapsed' : ''}`} aria-label="Estructura del libro">
+      <button
+        type="button"
+        className="panel-tab panel-tab-left"
+        title={isCollapsed ? 'Mostrar estructura' : 'Ocultar estructura'}
+        aria-label={isCollapsed ? 'Mostrar estructura' : 'Ocultar estructura'}
+        aria-expanded={!isCollapsed}
+        onClick={onToggle}
+      >
+        {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+      </button>
       <div className="sidebar-header">
         <span className="panel-kicker">Estructura</span>
         <button

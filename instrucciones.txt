@@ -218,6 +218,14 @@ Completado y comprobado en sesiones anteriores:
 - Empaquetado de escritorio con Tauri: instaladores Windows MSI y NSIS
   generados y verificados (`Signatura_0.1.0_x64`). Inspector reorganizado en
   pestañas (Libro, Investigación, Bibliografía).
+- Centro de ajustes y UX: modal de ajustes con cinco categorías (editor,
+  interfaz, guardado, estadísticas, general/actualizaciones); tema claro/oscuro/
+  AMOLED/seguir sistema; escala de interfaz; interruptor maestro de animaciones;
+  paneles colapsables con pestaña lateral y animación; volver al inicio para
+  crear u abrir otro libro; corrector ortográfico e idioma; tipografía
+  inteligente (comillas, elipsis, raya); modo enfoque configurable; autoguardado,
+  respaldo al cerrar y reapertura del último libro; velocidad de lectura y conteo
+  de palabras configurable.
 - Icono de aplicación de Windows.
 - Build frontend aprobado.
 - Pruebas núcleo aprobadas en el último control conocido: 41 pruebas.
@@ -240,6 +248,10 @@ No afirmar que está implementado hasta abrir el código y comprobarlo:
 - Exportación parcial de capítulos seleccionados.
 - ODT/RTF si se consideran viables.
 - Ampliar las pruebas de los exportadores (abrirlos en aplicaciones reales).
+- Carpeta predeterminada de proyectos configurable (hay que guardar la ruta y
+  usarla al crear libros nuevos).
+- Idioma de la interfaz (i18n completa; hoy la interfaz está en español).
+- Número de respaldos conservados configurable (el núcleo conserva 30 fijos).
 
 Bibliografía y citas: funcionales de punta a punta. La biblioteca se gestiona en
 el inspector (lista, búsqueda, alta/edición/borrado e importar/exportar .bib),
@@ -249,16 +261,17 @@ estilo del libro, y la bibliografía final sólo incluye las obras citadas
 
 Bibliografía, citas, portada por capas, los cuatro exportadores (Markdown,
 HTML, EPUB 3 y DOCX), el empaquetado de escritorio (instaladores MSI/NSIS
-verificados) y las pestañas del inspector: cerrados y verificados. Queda por
-pulir:
+verificados), las pestañas del inspector y el centro de ajustes/UX: cerrados y
+verificados. Queda por pulir:
 1. Exportación parcial de capítulos seleccionados (la exclusión por nodo ya
    existe; falta una acción de «exportar selección»).
 2. Pruebas de extremo a extremo del flujo completo.
 3. Ejecutar npm run build, cargo test -p signatura-core y cargo check -p signatura.
 
 Refinamientos menores: autocompletado @apellido2024, optimización de peso de
-imágenes, ajuste de texto alrededor de la imagen, corrector ortográfico, meta
-diaria, enlazado de fichas y CSL-JSON.
+imágenes, ajuste de texto alrededor de la imagen, meta diaria, enlazado de
+fichas, CSL-JSON, carpeta de proyectos configurable, i18n y retención de
+respaldos configurable.
 
 Decisión documentada (notas, 29-dic-2026): las notas finales se componen al
 final de cada documento (capítulo, escena, apéndice, etc.) con su propia

@@ -6,11 +6,11 @@ import {
   Layers,
   PenLine,
   Plus,
+  Settings,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import type { RecentProject, TemplateInfo } from '../types';
-import type { ThemeName } from '../lib/storage';
 import { relativeTime } from '../lib/stats';
 import { BrandMark } from './BrandMark';
 import { ThemeToggle } from './ThemeToggle';
@@ -18,23 +18,21 @@ import { ThemeToggle } from './ThemeToggle';
 interface WelcomeProps {
   recents: RecentProject[];
   templates: TemplateInfo[];
-  theme: ThemeName;
-  onThemeChange: (theme: ThemeName) => void;
   onNew: () => void;
   onBrowse: () => void;
   onOpenRecent: (entry: RecentProject) => void;
   onRemoveRecent: (path: string) => void;
+  onOpenSettings: () => void;
 }
 
 export function Welcome({
   recents,
   templates,
-  theme,
-  onThemeChange,
   onNew,
   onBrowse,
   onOpenRecent,
   onRemoveRecent,
+  onOpenSettings,
 }: WelcomeProps) {
   const templateNames = useMemo(() => {
     const map = new Map<string, string>();
@@ -50,7 +48,18 @@ export function Welcome({
           <span className="brand-name">Signatura</span>
           <span className="brand-tag">taller de libros</span>
         </div>
-        <ThemeToggle theme={theme} onChange={onThemeChange} />
+        <div className="welcome-top-actions">
+          <ThemeToggle />
+          <button
+            type="button"
+            className="icon-btn"
+            title="Ajustes"
+            aria-label="Abrir ajustes"
+            onClick={onOpenSettings}
+          >
+            <Settings size={17} />
+          </button>
+        </div>
       </header>
 
       <main className="welcome-main">
