@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Clock,
@@ -13,7 +13,6 @@ import { formatNumber, relativeTime } from '../lib/stats';
 import type { ProjectSummary, RecentProject, TemplateInfo } from '../types';
 import { BookCover, type BookCoverData, type CoverPalette } from './BookCover';
 import { BrandMark } from './BrandMark';
-import { LogoIntro, claimIntro } from './LogoIntro';
 import { ThemeToggle } from './ThemeToggle';
 
 interface WelcomeProps {
@@ -69,16 +68,34 @@ export function Welcome({
 }: WelcomeProps) {
   const { settings } = useSettings();
 
-  // Intro de arranque: una vez por sesión, salvo animaciones apagadas o
-  // preferencia del sistema de reducir movimiento.
-  const [introVisible, setIntroVisible] = useState(false);
-  useEffect(() => {
-    if (!settings.animations) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    if (claimIntro()) setIntroVisible(true);
-    // Sólo se decide al montar la pantalla de inicio.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Libro cuya portada se está abriendo: la animación se ve antes de entrar al
+  // editor (la transición del logotipo la lanza App al recibir el aviso).
+  const [opening, setOpening] = useState<{ path: string; source: 'card' | 'showcase' } | null>(null);
+  const openTimer = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      if (openTimer.current) window.clearTimeout(openTimer.current);
+    },
+    [],
+  );
+
+  const startOpen = useCallback(
+    (entry: RecentProject, source: 'card' | 'showcase') => {
+      if (opening) return;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      // Sin animaciones (ajuste o sistema) se abre de inmediato.
+      if (!settings.animations || reduced) {
+        onOpenRecent(entry);
+        return;
+      }
+      setOpening({ path: entry.path, source });
+      openTimer.current = window.setTimeout(() => {
+        setOpening(null);
+        onOpenRecent(entry);
+      }, 640);
+    },
+    [onOpenRecent, opening, settings.animations],
+  );
 
   // Resúmenes ligeros de cada libro reciente para las portadas y el extracto.
   const [summaries, setSummaries] = useState<Record<string, ProjectSummary | null>>({});
@@ -119,10 +136,11 @@ export function Welcome({
     [recents, summaries],
   );
 
+  const showcaseOpening =
+    featured !== null && opening?.source === 'showcase' && opening.path === featured.path;
+
   return (
     <div className="welcome">
-      {introVisible && <LogoIntro onDone={() => setIntroVisible(false)} />}
-
       <header className="welcome-top">
         <div className="brand">
           <BrandMark size={24} />
@@ -193,10 +211,11 @@ export function Welcome({
               <>
                 <button
                   type="button"
-                  className="showcase-book"
+                  className={`showcase-book ${showcaseOpening ? 'is-opening' : ''}`}
                   title={`Continuar «${featured.title}»`}
                   aria-label={`Abrir ${featured.title}`}
-                  onClick={() => onOpenRecent(featured)}
+                  aria-busy={showcaseOpening}
+                  onClick={() => startOpen(featured, 'showcase')}
                 >
                   <BookCover
                     book={recentBook(featured, featuredSummary)}
@@ -219,7 +238,7 @@ export function Welcome({
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm showcase-continue"
-                    onClick={() => onOpenRecent(featured)}
+                    onClick={() => startOpen(featured, 'showcase')}
                   >
                     Continuar <ArrowRight size={13} />
                   </button>
@@ -294,17 +313,22 @@ export function Welcome({
                 const answered = Object.prototype.hasOwnProperty.call(summaries, entry.path);
                 const missing = answered && summary === null;
                 const template = templateMap.get(entry.template_id);
+                const cardOpening =
+                  opening?.source === 'card' && opening.path === entry.path;
                 return (
                   <article
                     key={entry.path}
-                    className={`book-card ${missing ? 'is-missing' : ''}`}
+                    className={`book-card ${missing ? 'is-missing' : ''} ${
+                      cardOpening ? 'is-opening' : ''
+                    }`}
                     role="button"
                     tabIndex={0}
-                    onClick={() => onOpenRecent(entry)}
+                    aria-busy={cardOpening}
+                    onClick={() => startOpen(entry, 'card')}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
-                        onOpenRecent(entry);
+                        startOpen(entry, 'card');
                       }
                     }}
                   >

@@ -176,6 +176,8 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 
 /* Intro animada del logotipo */
 .logo-intro { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: radial-gradient(640px 420px at 50% 42%, var(--accent-soft), transparent 70%), var(--bg); cursor: pointer; animation: intro-fade-in .25s ease both; }
+/* En una transición la capa ya cubre la pantalla desde el primer fotograma. */
+.logo-intro.is-transition { animation: none; }
 .logo-intro.is-leaving { pointer-events: none; animation: intro-fade-out .42s cubic-bezier(.4, 0, .2, 1) forwards; }
 .logo-intro-inner { display: grid; justify-items: center; gap: 10px; margin-top: -4vh; }
 .logo-intro-mark { display: grid; place-items: center; margin-bottom: 8px; color: var(--accent); }
@@ -232,16 +234,22 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 .workbench.left-closed { grid-template-columns: 18px minmax(330px, 1fr) 244px; }
 .workbench.right-closed { grid-template-columns: 252px minmax(330px, 1fr) 18px; }
 .workbench.left-closed.right-closed { grid-template-columns: 18px minmax(330px, 1fr) 18px; }
-/* Pestaña lateral para ocultar/mostrar cada panel */
-.panel-tab { position: absolute; top: 50%; transform: translateY(-50%); z-index: 10; width: 18px; height: 58px; display: grid; place-items: center; padding: 0; color: var(--muted); background: var(--panel); border: 1px solid var(--line); cursor: pointer; }
+/* Pestaña lateral para ocultar/mostrar cada panel.
+   Cuando el panel está abierto la pestaña sobresale por fuera de su recuadro,
+   hacia el área de edición; al estar plegado ocupa la franja de 18px. */
+.panel-tab { position: absolute; top: 50%; z-index: 12; width: 18px; height: 58px; display: grid; place-items: center; padding: 0; color: var(--muted); background: var(--panel); border: 1px solid var(--line); cursor: pointer; transform: translateY(-50%); transition: color .15s, background .15s, box-shadow .2s; }
 .panel-tab:hover { color: var(--accent); background: var(--accent-soft); }
 .panel-tab-left { right: 0; border-right: none; border-radius: 6px 0 0 6px; }
 .panel-tab-right { left: 0; border-left: none; border-radius: 0 6px 6px 0; }
+.sidebar:not(.is-collapsed) > .panel-tab-left { right: -18px; border-right: 1px solid var(--line); border-left: none; border-radius: 0 7px 7px 0; box-shadow: 5px 0 12px -6px rgba(0, 0, 0, .28); }
+.inspector:not(.is-collapsed) > .panel-tab-right { left: -18px; border-right: none; border-left: 1px solid var(--line); border-radius: 7px 0 0 7px; box-shadow: -5px 0 12px -6px rgba(0, 0, 0, .28); }
 /* Con un modal abierto las pestañas de los paneles quedan ocultas detrás */
 body:has(.modal-backdrop) .panel-tab { visibility: hidden; }
 /* Animaciones apagadas desde los ajustes */
 [data-animations="off"] *, [data-animations="off"] *::before, [data-animations="off"] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-.sidebar { min-width: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--panel); border-right: 1px solid var(--line); }
+.sidebar { min-width: 0; display: flex; flex-direction: column; position: relative; overflow: visible; background: var(--panel); border-right: 1px solid var(--line); }
+/* El contenido sí se recorta dentro del panel; la pestaña queda fuera. */
+.sidebar-inner, .inspector-inner { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .sidebar-header { min-height: 49px; display: flex; align-items: center; justify-content: space-between; padding: 0 13px 0 16px; border-bottom: 1px solid var(--line); }
 .sidebar-header .panel-kicker { color: var(--muted); }
 .sidebar-search { height: 34px; display: flex; align-items: center; gap: 7px; margin: 11px 10px 6px; padding: 0 8px; color: var(--faint); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; }
@@ -475,7 +483,7 @@ body:has(.modal-backdrop) .panel-tab { visibility: hidden; }
 .empty-workspace p { margin: 0 0 18px; font-size: 12px; line-height: 1.6; }
 
 /* Inspector y barra inferior */
-.inspector { min-width: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--panel); border-left: 1px solid var(--line); }
+.inspector { min-width: 0; display: flex; flex-direction: column; position: relative; overflow: visible; background: var(--panel); border-left: 1px solid var(--line); }
 .inspector-tabs { display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--line); }
 .inspector-tab { flex: 1; padding: 8px 4px; color: var(--muted); background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; font-size: 10px; white-space: nowrap; }
 .inspector-tab:hover { color: var(--ink); }
@@ -678,3 +686,54 @@ body:has(.modal-backdrop) .panel-tab { visibility: hidden; }
 .settings-shortcut { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; }
 .settings-shortcut kbd { min-width: 86px; padding: 3px 7px; color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; font-family: var(--font-sans); font-size: 10px; text-align: center; }
 .settings-reset { display: grid; gap: 9px; justify-items: start; color: var(--muted); font-size: 11px; }
+
+/* Apertura animada de la portada al elegir un libro en el inicio */
+.showcase-book { perspective: 1100px; }
+.showcase-book .book-cover { transform-origin: left center; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.showcase-book.is-opening, .book-card.is-opening { pointer-events: none; }
+.showcase-book.is-opening .book-cover { animation: book-cover-open .62s cubic-bezier(.45, .05, .25, 1) forwards; }
+.showcase-book.is-opening .book-cover::before { opacity: .35; }
+.hero-showcase:has(.showcase-book.is-opening) .showcase-meta { opacity: .35; transform: translateY(4px); transition: opacity .25s ease, transform .25s ease; }
+.book-card-cover { perspective: 900px; }
+.book-card-cover .book-cover { position: relative; z-index: 1; transform-origin: left center; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+/* Hoja interior que queda a la vista cuando la portada se abre. */
+.book-card-cover::before { position: absolute; z-index: 0; inset: 5px 1px 3px 0; content: ""; background: linear-gradient(90deg, #e6dfd2, var(--paper) 12%, var(--paper)); border: 1px solid var(--line); border-radius: 1px 4px 4px 1px; box-shadow: 0 8px 16px -10px rgba(0, 0, 0, .35); opacity: 0; transform: translateX(0) scale(.97); transition: opacity .18s ease .12s, transform .3s ease .12s; }
+.book-card.is-opening .book-card-cover::before { opacity: 1; transform: translateX(4px) scale(1); }
+.book-card.is-opening .book-card-cover .book-cover { animation: book-cover-open .62s cubic-bezier(.45, .05, .25, 1) forwards; }
+.book-card.is-opening .book-card-open, .book-card.is-opening .book-card-remove { opacity: 0; }
+.book-card.is-opening .book-card-info { opacity: .45; transition: opacity .25s ease; }
+.shelf-grid:has(.book-card.is-opening) .book-card:not(.is-opening) { opacity: .35; transform: scale(.98); transition: opacity .25s ease, transform .25s ease; }
+@keyframes book-cover-open {
+  0% { transform: rotateY(0deg) translateX(0); }
+  18% { transform: rotateY(-16deg) translateX(2px); }
+  100% { transform: rotateY(-118deg) translateX(4px); }
+}
+
+/* Mini tutorial animado */
+.tour-root { position: fixed; inset: 0; z-index: 160; pointer-events: auto; }
+.tour-backdrop { position: absolute; inset: 0; background: rgba(8, 7, 6, .62); backdrop-filter: blur(1.5px); }
+.tour-spotlight { position: fixed; border: 1px solid var(--accent); border-radius: 9px; box-shadow: 0 0 0 9999px rgba(8, 7, 6, .62), 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; transition: left .32s cubic-bezier(.4, 0, .2, 1), top .32s cubic-bezier(.4, 0, .2, 1), width .32s cubic-bezier(.4, 0, .2, 1), height .32s cubic-bezier(.4, 0, .2, 1); }
+.tour-card { position: fixed; display: grid; gap: 9px; padding: 15px 16px 14px; color: var(--ink); background: var(--panel-raised); border: 1px solid var(--line-strong); border-radius: 11px; box-shadow: 0 22px 50px -16px rgba(0, 0, 0, .55), 0 4px 12px rgba(0, 0, 0, .22); animation: tour-card-in .34s cubic-bezier(.2, .8, .2, 1) both; }
+.tour-card::before { position: absolute; top: 0; left: 16px; right: 16px; height: 2px; content: ""; background: linear-gradient(90deg, var(--accent), transparent); border-radius: 0 0 2px 2px; opacity: .8; }
+.tour-card-top { display: flex; align-items: center; gap: 8px; }
+.tour-icon { display: grid; place-items: center; width: 30px; height: 30px; color: var(--accent); background: var(--accent-soft); border-radius: 8px; }
+.tour-step-label { flex: 1; color: var(--muted); font-size: 9.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.tour-close { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.tour-close:hover { color: var(--ink); background: var(--accent-soft); }
+.tour-card h3 { margin: 2px 0 0; font: 500 20px/1.15 var(--font-display); letter-spacing: -.02em; }
+.tour-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.tour-card-foot { display: grid; gap: 10px; margin-top: 4px; padding-top: 11px; border-top: 1px solid var(--line); }
+.tour-dots { display: flex; gap: 5px; }
+.tour-dots span { width: 5px; height: 5px; background: var(--line-strong); border-radius: 50%; transition: width .25s ease, background .25s ease; }
+.tour-dots span.is-past { background: color-mix(in srgb, var(--accent) 55%, var(--line-strong)); }
+.tour-dots span.is-active { width: 16px; background: var(--accent); border-radius: 3px; }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 11px; border: 0; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 600; white-space: nowrap; transition: background .15s ease, transform .15s ease; }
+.tour-btn:active { transform: translateY(1px); }
+.tour-btn-ghost { margin-right: auto; color: var(--muted); background: transparent; }
+.tour-btn-ghost:hover { color: var(--ink); background: var(--accent-soft); }
+.tour-btn-primary { color: #fffaf3; background: var(--accent); box-shadow: 0 6px 14px -7px color-mix(in srgb, var(--accent) 70%, transparent); }
+.tour-btn-primary:hover { background: var(--accent-hover); }
+.tour-skip-link { justify-self: start; padding: 0; color: var(--faint); background: transparent; border: 0; cursor: pointer; font-size: 10px; text-decoration: underline; text-underline-offset: 2px; }
+.tour-skip-link:hover { color: var(--ink); }
+@keyframes tour-card-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }

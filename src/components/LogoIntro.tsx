@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrandMark } from './BrandMark';
 
-// La intro sólo se reproduce una vez por sesión de la aplicación.
+// La intro de arranque sólo se reproduce una vez por sesión de la aplicación.
 let introPlayed = false;
 
 /** Reserva la intro de arranque; devuelve `false` si ya se reprodujo. */
@@ -12,11 +12,19 @@ export function claimIntro(): boolean {
 }
 
 /**
- * Intro de arranque: la marca se dibuja trazo a trazo, aparece el nombre y se
- * desvanece para dejar paso a la pantalla de inicio. Se puede saltar con clic
- * o cualquier tecla.
+ * Intro del logotipo: la marca se dibuja trazo a trazo, aparece el nombre y se
+ * desvanece para dejar paso a la pantalla siguiente. Se usa al arrancar la app
+ * y también como transición entre el inicio y un libro (y viceversa). Se puede
+ * saltar con clic o cualquier tecla.
  */
-export function LogoIntro({ onDone }: { onDone: () => void }) {
+export function LogoIntro({
+  onDone,
+  variant = 'startup',
+}: {
+  onDone: () => void;
+  /** `transition` aparece ya opaca para cubrir el cambio de pantalla. */
+  variant?: 'startup' | 'transition';
+}) {
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
   const onDoneRef = useRef(onDone);
@@ -42,7 +50,10 @@ export function LogoIntro({ onDone }: { onDone: () => void }) {
   }, []);
 
   return (
-    <div className={`logo-intro ${leaving ? 'is-leaving' : ''}`} role="presentation">
+    <div
+      className={`logo-intro is-${variant} ${leaving ? 'is-leaving' : ''}`}
+      role="presentation"
+    >
       <div className="logo-intro-inner">
         <div className="logo-intro-mark">
           <BrandMark size={88} animated />

@@ -26,6 +26,8 @@ import { ReferencesPanel } from './components/ReferencesPanel';
 import { ResearchPanel } from './components/ResearchPanel';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
+import { LogoIntro, claimIntro } from './components/LogoIntro';
+import { Tour } from './components/Tour';
 import { Welcome } from './components/Welcome';
 import { useToast } from './components/Toasts';
 import { useSettings } from './lib/SettingsContext';
@@ -56,6 +58,22 @@ const EMPTY_STATS: DocStats = {
 };
 
 type ExportFormat = 'pdf' | 'markdown' | 'html' | 'epub' | 'docx';
+
+const TOUR_STORAGE_KEY = 'signatura.tutorial.v1';
+
+/** Indica si el tutorial ya se completó en este equipo. */
+function tourAlreadySeen(): boolean {
+  try {
+    return localStorage.getItem(TOUR_STORAGE_KEY) === 'done';
+  } catch {
+    return false;
+  }
+}
+
+/** El sistema pide reducir el movimiento. */
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
 
 export function App() {
   const toast = useToast();
@@ -92,6 +110,68 @@ export function App() {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const docRevision = useRef(new Map<string, number>());
 
+  // Intro del logotipo: se muestra al arrancar y como transición entre el
+  // inicio y el editor (en ambos sentidos).
+  const [intro, setIntro] = useState<{ id: number; variant: 'startup' | 'transition' } | null>(null);
+  const introId = useRef(0);
+  const introResolve = useRef<(() => void) | null>(null);
+  const startupChecked = useRef(false);
+  const canAnimate = settings.animations && !prefersReducedMotion();
+
+  const beginIntro = useCallback((variant: 'startup' | 'transition') => {
+    introId.current += 1;
+    // Si quedaba una intro pendiente, se da por terminada.
+    introResolve.current?.();
+    const promise = new Promise<void>((resolve) => {
+      introResolve.current = resolve;
+    });
+    setIntro({ id: introId.current, variant });
+    return promise;
+  }, []);
+
+  const finishIntro = useCallback(() => {
+    setIntro(null);
+    const resolve = introResolve.current;
+    introResolve.current = null;
+    resolve?.();
+  }, []);
+
+  // Intro de arranque: una vez por sesión y sólo con animaciones activas.
+  useEffect(() => {
+    if (startupChecked.current) return;
+    startupChecked.current = true;
+    if (!settings.animations || prefersReducedMotion()) return;
+    if (claimIntro()) void beginIntro('startup');
+    // Sólo se decide al montar la aplicación.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Tutorial: se muestra una sola vez, cuando ya hay un libro abierto y ningún
+  // overlay tapa la pantalla.
+  const tourSeen = useRef(tourAlreadySeen());
+  const [tourActive, setTourActive] = useState(false);
+  const startTour = useCallback(() => {
+    setFocusMode(false);
+    setLeftOpen(true);
+    setRightOpen(true);
+    setTourActive(true);
+  }, []);
+
+  const finishTour = useCallback(() => {
+    tourSeen.current = true;
+    setTourActive(false);
+    try {
+      localStorage.setItem(TOUR_STORAGE_KEY, 'done');
+    } catch {
+      /* sin almacenamiento local el tutorial se repetirá la próxima vez */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!project || intro || tourActive || tourSeen.current) return;
+    startTour();
+  }, [project, intro, tourActive, startTour]);
+
   useEffect(() => {
     if (!isTauriRuntime()) return;
     api.listTemplates().then(setTemplates).catch((error) => toast.push('error', errorMessage(error)));
@@ -104,7 +184,8 @@ export function App() {
     if (openLastBookDone.current || !settings.openLastBook || !isTauriRuntime()) return;
     openLastBookDone.current = true;
     const last = loadRecents()[0];
-    if (last) void openProjectPath(last.path);
+    // Al reabrir al arrancar ya está la intro de inicio, sin transición extra.
+    if (last) void openProjectPath(last.path, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.openLastBook]);
 
@@ -134,13 +215,19 @@ export function App() {
     setRecents(addRecent(entry));
   }, []);
 
-  const openProjectPath = useCallback(async (path: string) => {
+  const openProjectPath = useCallback(async (path: string, withTransition = true) => {
+    // La intro opaca cubre la carga y el cambio de pantalla; se espera a que
+    // termine la animación aunque el libro ya esté listo.
+    const introPromise = withTransition && canAnimate ? beginIntro('transition') : null;
     try {
-      acceptProject(await api.openProject(path));
+      const payload = await api.openProject(path);
+      acceptProject(payload);
+      if (introPromise) await introPromise;
     } catch (error) {
+      if (introPromise) finishIntro();
       toast.push('error', errorMessage(error));
     }
-  }, [acceptProject, toast]);
+  }, [acceptProject, toast, canAnimate, beginIntro, finishIntro]);
 
   const browseProject = async () => {
     try {
@@ -170,6 +257,8 @@ export function App() {
     }
     if (saveTimer.current) clearTimeout(saveTimer.current);
     pendingDocs.current.clear();
+    // Transición de vuelta al inicio con la misma animación de arranque.
+    if (canAnimate) void beginIntro('transition');
     setProject(null);
     setDocuments({});
     setSelectedId(null);
@@ -431,9 +520,16 @@ export function App() {
     }
   };
 
+  // Overlay de la intro del logotipo; va primero en ambos árboles para que no
+  // se remonte al pasar de la pantalla de inicio al libro.
+  const introOverlay = intro ? (
+    <LogoIntro key={intro.id} variant={intro.variant} onDone={finishIntro} />
+  ) : null;
+
   if (!project) {
     return (
       <>
+        {introOverlay}
         <Welcome
           recents={recents}
           templates={templates}
@@ -449,12 +545,22 @@ export function App() {
             initialParentDir={defaultDir}
             onClose={() => setShowNew(false)}
             onCreated={(payload) => {
+              // Crear un libro también entra con la transición del logotipo.
+              const introPromise = canAnimate ? beginIntro('transition') : null;
               acceptProject(payload);
               setShowNew(false);
+              if (introPromise) void introPromise;
             }}
           />
         )}
-        {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+        {showSettings && (
+          <SettingsModal
+            onClose={() => setShowSettings(false)}
+            onReplayTour={() => {
+              toast.push('info', 'Abre un libro para ver el tutorial del editor.');
+            }}
+          />
+        )}
       </>
     );
   }
@@ -466,7 +572,9 @@ export function App() {
   const leftCollapsed = !leftOpen || hidePanels;
   const rightCollapsed = !rightOpen || hidePanels;
   return (
-    <main className={`workspace ${focusMode ? 'is-focus' : ''}`}>
+    <>
+      {introOverlay}
+      <main className={`workspace ${focusMode ? 'is-focus' : ''}`}>
       {!hideTopbar && (
         <header className="workbar">
           <div className="workbar-brand">
@@ -478,6 +586,7 @@ export function App() {
               className="icon-btn"
               title="Volver al inicio"
               aria-label="Volver al inicio para crear u abrir otro libro"
+              data-tour="home"
               onClick={() => void closeBook()}
             >
               <House size={16} />
@@ -495,10 +604,10 @@ export function App() {
               </span>
             )}
             {focusMode && <span className="focus-label"><Sparkles size={14} /> Enfoque</span>}
-            <button type="button" className="btn btn-ghost design-trigger" onClick={() => setShowDesign(true)} title="Configurar datos y composición del libro">
+            <button type="button" className="btn btn-ghost design-trigger" data-tour="design" onClick={() => setShowDesign(true)} title="Configurar datos y composición del libro">
               <Settings2 size={15} /> Diseño
             </button>
-            <div className="export-menu-wrap">
+            <div className="export-menu-wrap" data-tour="export">
               <button
                 type="button"
                 className="btn btn-export"
@@ -538,7 +647,7 @@ export function App() {
                 </>
               )}
             </div>
-            <button type="button" className="icon-btn" title="Ajustes" aria-label="Abrir ajustes" onClick={() => setShowSettings(true)}>
+            <button type="button" className="icon-btn" title="Ajustes" aria-label="Abrir ajustes" data-tour="settings" onClick={() => setShowSettings(true)}>
               <Settings size={16} />
             </button>
           </div>
@@ -563,7 +672,7 @@ export function App() {
           onToggle={() => setLeftOpen((value) => !value)}
         />
 
-        <section className="center-stage">
+        <section className="center-stage" data-tour="editor">
           {selectedNode ? (
             <EditorPane
               node={selectedNode}
@@ -600,7 +709,11 @@ export function App() {
           )}
         </section>
 
-        <aside className="inspector" aria-label="Panel de información">
+        <aside
+          className={`inspector ${rightCollapsed ? 'is-collapsed' : ''}`}
+          aria-label="Panel de información"
+          data-tour="inspector"
+        >
           <button
             type="button"
             className="panel-tab panel-tab-right"
@@ -611,6 +724,7 @@ export function App() {
           >
             {rightCollapsed ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
           </button>
+          <div className="inspector-inner">
           <div className="inspector-heading">
             <span className="panel-kicker">Libro</span>
             <span className="inspector-path" title={project.root}>{fileStem(project.root)}</span>
@@ -684,6 +798,7 @@ export function App() {
               <span><Check size={13} /> Archivos en tu equipo</span>
               <button type="button" className="text-action" onClick={() => void browseProject()}><FolderOpen size={13} /> Abrir otro libro</button>
             </div>
+          </div>
         </aside>
       </div>
 
@@ -691,7 +806,7 @@ export function App() {
         <span>{project.meta.project.template_id.replaceAll('_', ' ')}</span>
         <span className="status-separator">·</span>
         <span>{project.root}</span>
-        <button type="button" className="status-focus" onClick={() => setFocusMode((value) => !value)}>
+        <button type="button" className="status-focus" data-tour="focus" onClick={() => setFocusMode((value) => !value)}>
           {focusMode ? 'Salir del enfoque · Esc' : 'Modo enfoque'}
         </button>
       </footer>
@@ -743,8 +858,20 @@ export function App() {
         />
       )}
 
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      {showSettings && (
+        <SettingsModal
+          onClose={() => setShowSettings(false)}
+          onReplayTour={() => {
+            setShowSettings(false);
+            tourSeen.current = false;
+            startTour();
+          }}
+        />
+      )}
+
+      {tourActive && <Tour onFinish={finishTour} />}
     </main>
+    </>
   );
 }
 

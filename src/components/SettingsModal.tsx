@@ -107,10 +107,12 @@ function Section({
 
 interface SettingsModalProps {
   onClose: () => void;
+  /** Vuelve a lanzar el recorrido guiado (sólo desde un libro abierto). */
+  onReplayTour?: () => void;
 }
 
 /** Modal de ajustes de Signatura, agrupado por categorías. */
-export function SettingsModal({ onClose }: SettingsModalProps) {
+export function SettingsModal({ onClose, onReplayTour }: SettingsModalProps) {
   const { settings, update, reset } = useSettings();
   const [tab, setTab] = useState<'editor' | 'interfaz' | 'archivos' | 'datos' | 'general'>('editor');
 
@@ -417,6 +419,20 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
                   ))}
                 </div>
               </Section>
+
+              {onReplayTour && (
+                <Section icon={<Sparkles size={15} />} title="Recorrido guiado">
+                  <div className="settings-reset">
+                    <p>
+                      Vuelve a ver el mini tutorial que explica la estructura, el editor, el
+                      panel del libro, el diseño, la exportación y los ajustes.
+                    </p>
+                    <button type="button" className="btn btn-secondary" onClick={onReplayTour}>
+                      <Sparkles size={14} /> Ver tutorial de nuevo
+                    </button>
+                  </div>
+                </Section>
+              )}
 
               <Section icon={<Keyboard size={15} />} title="Atajos de teclado">
                 <div className="settings-shortcuts">

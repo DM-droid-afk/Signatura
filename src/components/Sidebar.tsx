@@ -398,7 +398,11 @@ export function Sidebar({
   };
 
   return (
-    <aside className={`sidebar ${isCollapsed ? 'is-collapsed' : ''}`} aria-label="Estructura del libro">
+    <aside
+      className={`sidebar ${isCollapsed ? 'is-collapsed' : ''}`}
+      aria-label="Estructura del libro"
+      data-tour="sidebar"
+    >
       <button
         type="button"
         className="panel-tab panel-tab-left"
@@ -409,7 +413,9 @@ export function Sidebar({
       >
         {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
       </button>
-      <div className="sidebar-header">
+      {/* Envoltorio con recorte propio: la pestaña queda fuera del recuadro del panel. */}
+      <div className="sidebar-inner">
+        <div className="sidebar-header">
         <span className="panel-kicker">Estructura</span>
         <button
           type="button"
@@ -536,18 +542,18 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="sidebar-footer">
-        <span>
-          {formatNumber(totalStats.words)} palabras
-        </span>
-        <span className="sidebar-footer-sep">·</span>
-        <span>
-          {totalStats.reading_minutes > 0
-            ? `${formatNumber(totalStats.reading_minutes)} min de lectura`
-            : 'sin texto aún'}
-        </span>
+        <div className="sidebar-footer">
+          <span>
+            {formatNumber(totalStats.words)} palabras
+          </span>
+          <span className="sidebar-footer-sep">·</span>
+          <span>
+            {totalStats.reading_minutes > 0
+              ? `${formatNumber(totalStats.reading_minutes)} min de lectura`
+              : 'sin texto aún'}
+          </span>
+        </div>
       </div>
-
     </aside>
   );
 }

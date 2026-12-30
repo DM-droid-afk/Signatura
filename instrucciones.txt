@@ -232,6 +232,12 @@ Completado y comprobado en sesiones anteriores:
   desde el diseño del libro (fondo, capas, tipografía), extracto del cuerpo,
   palabras, capítulos y escenas; estado vacío con las plantillas; resumen ligero
   en Rust (`Project::summarize` + comando `project_summaries`, 42 pruebas).
+- Interacciones del inicio y del taller: al elegir un libro la portada se abre
+  en 3D antes de entrar; la intro del logotipo se usa como transición entre el
+  inicio y el libro (y al volver); las pestañas de Estructura y Libro sobresalen
+  por fuera del recuadro del panel cuando está abierto; mini tutorial animado de
+  ocho pasos que se muestra una sola vez (se puede repetir desde Ajustes >
+  General > Recorrido guiado).
 - Icono de aplicación de Windows.
 - Build frontend aprobado.
 - Pruebas núcleo aprobadas en el último control conocido: 42 pruebas.
