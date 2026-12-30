@@ -1,4 +1,9 @@
 * { box-sizing: border-box; }
+/* Sin barras de desplazamiento nativas visibles: se sigue desplazando con
+   rueda, teclado o gesto, pero la interfaz queda limpia. */
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { width: 0; height: 0; display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 :root {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #2b2925;
@@ -171,6 +176,9 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 .book-cover-author i { width: 22%; height: 1px; opacity: .8; }
 .book-cover-author span { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .book-cover-author small { font-size: 2.2cqw; letter-spacing: .14em; }
+.book-cover-image { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; user-select: none; }
+.book-cover.has-image::before { background: linear-gradient(90deg, rgba(0, 0, 0, .3) 0, rgba(0, 0, 0, .08) 4%, rgba(255, 255, 255, .08) 6%, rgba(255, 255, 255, 0) 11%), linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .18)), linear-gradient(90deg, rgba(255, 255, 255, 0) 94%, rgba(0, 0, 0, .12) 100%); }
+.book-cover-image ~ .book-cover-auto, .book-cover-image ~ .book-cover-layers { z-index: 1; }
 .book-cover-layers { position: absolute; inset: 0; }
 .book-cover-layer { position: absolute; left: 0; right: 0; display: block; padding: 0 8%; line-height: 1.12; overflow-wrap: anywhere; white-space: pre-wrap; }
 
@@ -243,8 +251,8 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 .panel-tab-right { left: 0; border-left: none; border-radius: 0 6px 6px 0; }
 .sidebar:not(.is-collapsed) > .panel-tab-left { right: -18px; border-right: 1px solid var(--line); border-left: none; border-radius: 0 7px 7px 0; box-shadow: 5px 0 12px -6px rgba(0, 0, 0, .28); }
 .inspector:not(.is-collapsed) > .panel-tab-right { left: -18px; border-right: none; border-left: 1px solid var(--line); border-radius: 7px 0 0 7px; box-shadow: -5px 0 12px -6px rgba(0, 0, 0, .28); }
-/* Con un modal abierto las pestañas de los paneles quedan ocultas detrás */
-body:has(.modal-backdrop) .panel-tab { visibility: hidden; }
+/* Las pestañas permanecen siempre visibles; los modales (z-index 100) quedan
+   por encima de ellas (z-index 12) sin necesidad de ocultarlas. */
 /* Animaciones apagadas desde los ajustes */
 [data-animations="off"] *, [data-animations="off"] *::before, [data-animations="off"] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 .sidebar { min-width: 0; display: flex; flex-direction: column; position: relative; overflow: visible; background: var(--panel); border-right: 1px solid var(--line); }
@@ -569,6 +577,16 @@ body:has(.modal-backdrop) .panel-tab { visibility: hidden; }
 .cover-swatch-chip { width: 39px; height: 48px; display: grid; place-items: center; position: relative; font: 15px var(--font-display); box-shadow: 0 2px 6px rgba(0,0,0,.12); }
 .cover-swatch-chip i { position: absolute; bottom: 10px; width: 12px; height: 1px; }
 .cover-background-row { display: flex; align-items: center; gap: 8px; }
+.cover-drop { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 13px; padding: 11px 12px; background: var(--bg); border: 1px dashed var(--line-strong); border-radius: 7px; transition: border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+.cover-drop.is-over { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.cover-drop.has-image { border-style: solid; background: var(--panel); }
+.cover-drop-thumb { width: 44px; height: 60px; display: grid; place-items: center; overflow: hidden; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--line); border-radius: 3px 5px 5px 3px; }
+.cover-drop-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.cover-drop-text { display: grid; gap: 3px; min-width: 0; }
+.cover-drop-text strong { color: var(--ink); font-size: 11.5px; font-weight: 600; }
+.cover-drop-text small { color: var(--muted); font-size: 10px; line-height: 1.45; }
+.cover-drop-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.design-cover-preview { width: min(100%, 190px); box-shadow: 0 18px 32px -18px rgba(0, 0, 0, .45), 0 6px 12px -8px rgba(0, 0, 0, .22); }
 .cover-layers-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink); font-size: 11px; font-weight: 580; }
 .cover-layers-actions { display: flex; gap: 10px; }
 .cover-layers-empty { margin: 0; color: var(--faint); font-size: 10px; line-height: 1.5; }

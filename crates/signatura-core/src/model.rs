@@ -853,6 +853,8 @@ pub struct ProjectSummary {
     pub excerpt: String,
     pub cover_background: CoverBackground,
     pub cover_background_image: String,
+    /// Imagen de fondo ya codificada como data URL para la vista previa.
+    pub cover_image: String,
     pub cover_layers: Vec<CoverLayer>,
 }
 

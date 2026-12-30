@@ -17,6 +17,8 @@ export interface BookCoverData {
   year: number;
   cover_background: CoverBackground;
   cover_layers: CoverLayer[];
+  /** Imagen de fondo opcional: ruta relativa (no se usa aquí) o data URL. */
+  cover_image?: string;
 }
 
 function layerText(layer: CoverLayer, book: BookCoverData): string {
@@ -53,25 +55,30 @@ function textAlignFor(align: CoverAlign): 'left' | 'center' | 'right' {
 export function BookCover({
   book,
   palette,
+  backgroundImage,
   className = '',
 }: {
   book: BookCoverData;
   /** Paleta explícita (p. ej. la de la plantilla cuando aún no hay resumen). */
   palette?: CoverPalette;
+  /** Data URL de la imagen de fondo (tiene prioridad sobre `book.cover_image`). */
+  backgroundImage?: string;
   className?: string;
 }) {
   const preset = COVER_BACKGROUNDS.find((item) => item.id === book.cover_background) ?? COVER_BACKGROUNDS[0];
   const colors = palette ?? preset;
+  const image = (backgroundImage ?? book.cover_image ?? '').trim();
   const layers = (book.cover_layers ?? [])
     .map((layer) => ({ layer, text: layerText(layer, book) }))
     .filter((item) => item.text.trim() !== '');
 
   return (
     <div
-      className={`book-cover ${className}`}
+      className={`book-cover ${className} ${image ? 'has-image' : ''}`}
       style={{ background: colors.paper, color: colors.ink }}
       aria-hidden
     >
+      {image && <img className="book-cover-image" src={image} alt="" draggable={false} />}
       {layers.length > 0 ? (
         <div className="book-cover-layers">
           {layers.map(({ layer, text }) => (

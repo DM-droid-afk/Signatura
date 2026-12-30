@@ -238,6 +238,11 @@ Completado y comprobado en sesiones anteriores:
   por fuera del recuadro del panel cuando está abierto; mini tutorial animado de
   ocho pasos que se muestra una sola vez (se puede repetir desde Ajustes >
   General > Recorrido guiado).
+- Ajustes finos de interfaz: las pestañas de los paneles nunca se ocultan;
+  barras de desplazamiento nativas ocultas (la rueda/teclado siguen funcionando);
+  la portada del libro se sube con selector de archivo o arrastre, se importa a
+  assets/ y la vista previa del modal y las miniaturas del inicio muestran el
+  fondo real (ProjectSummary incluye cover_image como data URL).
 - Icono de aplicación de Windows.
 - Build frontend aprobado.
 - Pruebas núcleo aprobadas en el último control conocido: 42 pruebas.

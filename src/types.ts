@@ -312,6 +312,8 @@ export interface ProjectSummary {
   excerpt: string;
   cover_background: CoverBackground;
   cover_background_image: string;
+  /** Imagen de fondo ya codificada como data URL (lista para la miniatura). */
+  cover_image: string;
   cover_layers: CoverLayer[];
 }
 

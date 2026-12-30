@@ -315,6 +315,14 @@ impl Project {
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_else(|| meta.book.title.clone());
 
+        // La miniatura necesita la imagen de fondo embebida: en el inicio no hay
+        // una sesión de libro abierta que pueda leer `assets/`.
+        let cover_image = if meta.design.cover.background_image.trim().is_empty() {
+            String::new()
+        } else {
+            read_asset_data_url(&root, &meta.design.cover.background_image).unwrap_or_default()
+        };
+
         Ok(ProjectSummary {
             root: root.to_string_lossy().to_string(),
             folder_name,
@@ -331,6 +339,7 @@ impl Project {
             excerpt,
             cover_background: meta.design.cover.background,
             cover_background_image: meta.design.cover.background_image.clone(),
+            cover_image,
             cover_layers: meta.design.cover.layers.clone(),
         })
     }
@@ -646,37 +655,7 @@ impl Project {
     /// editor. Sólo permite rutas dentro de la carpeta `assets/` del libro
     /// abierto; cualquier otra ruta se rechaza.
     pub fn asset_data_url(&self, rel_path: &str) -> Result<String> {
-        let normalized = rel_path.trim().replace('\\', "/");
-        if normalized.is_empty()
-            || normalized.split('/').any(|part| part == "..")
-            || !normalized.starts_with("assets/")
-        {
-            return Err(CoreError::Validation(format!(
-                "La imagen debe estar dentro de assets/: «{rel_path}»"
-            )));
-        }
-        let path = self.root.join(&normalized);
-        let bytes = fs::read(&path).with_path(&path)?;
-        let mime = match Path::new(&normalized)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase()
-            .as_str()
-        {
-            "png" => "image/png",
-            "jpg" | "jpeg" => "image/jpeg",
-            "gif" => "image/gif",
-            "webp" => "image/webp",
-            "svg" => "image/svg+xml",
-            other => {
-                return Err(CoreError::Validation(format!(
-                    "El formato «.{other}» no es una imagen compatible."
-                )))
-            }
-        };
-        let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
-        Ok(format!("data:{mime};base64,{encoded}"))
+        read_asset_data_url(&self.root, rel_path)
     }
 
     /// Importa una imagen recibida como base64 (arrastre y portapapeles del
@@ -1110,6 +1089,44 @@ fn project_readme(meta: &ProjectFile) -> String {
 
 /// Exporta utilidades internas usadas por pruebas y por la capa Tauri.
 pub use crate::outline as tree;
+
+/// Lee una imagen de `assets/` y la devuelve como data URL.
+///
+/// Sólo acepta rutas dentro de `assets/` del proyecto; el resto se rechaza
+/// para no exponer archivos ajenos al libro.
+fn read_asset_data_url(root: &Path, rel_path: &str) -> Result<String> {
+    let normalized = rel_path.trim().replace('\\', "/");
+    if normalized.is_empty()
+        || normalized.split('/').any(|part| part == "..")
+        || !normalized.starts_with("assets/")
+    {
+        return Err(CoreError::Validation(format!(
+            "La imagen debe estar dentro de assets/: «{rel_path}»"
+        )));
+    }
+    let path = root.join(&normalized);
+    let bytes = fs::read(&path).with_path(&path)?;
+    let mime = match Path::new(&normalized)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        other => {
+            return Err(CoreError::Validation(format!(
+                "El formato «.{other}» no es una imagen compatible."
+            )))
+        }
+    };
+    let encoded = base64::engine::general_purpose::STANDARD.encode(&bytes);
+    Ok(format!("data:{mime};base64,{encoded}"))
+}
 
 /// Recorre el árbol para el resumen ligero de la pantalla de inicio: suma
 /// palabras, cuenta capítulos y escenas, sigue la fecha más reciente y guarda

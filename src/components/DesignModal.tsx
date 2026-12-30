@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { Check, ImagePlus, LoaderCircle, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { open } from '@tauri-apps/plugin-dialog';
 import { api, errorMessage } from '../api';
+import { fileToDataUrl, isImageFile } from '../lib/images';
 import { COVER_BACKGROUNDS, HEADER_MODES, LANGUAGES, PAGE_SIZES } from '../lib/tree';
 import { CITATION_STYLE_LABEL, COVER_ALIGNMENTS, COVER_ROLE_LABEL } from '../types';
 import type {
@@ -18,6 +18,7 @@ import type {
   ProjectFile,
   TypographyConfig,
 } from '../types';
+import { BookCover } from './BookCover';
 import { Modal } from './Modal';
 
 const CITATION_STYLES = Object.keys(CITATION_STYLE_LABEL) as CitationStyle[];
@@ -41,6 +42,11 @@ export function DesignModal({ meta, fonts, onClose, onSaved }: DesignModalProps)
   const [draft, setDraft] = useState<ProjectFile>(() => structuredClone(meta));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Imagen de fondo de la portada: subida por archivo o arrastre, con vista previa.
+  const [previewImage, setPreviewImage] = useState('');
+  const [imageBusy, setImageBusy] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const page = draft.design.page;
   const type = draft.design.typography;
   const cover = COVER_BACKGROUNDS.find((item) => item.id === draft.design.cover.background) ?? COVER_BACKGROUNDS[0];
@@ -117,20 +123,54 @@ export function DesignModal({ meta, fonts, onClose, onSaved }: DesignModalProps)
       },
     },
   }));
-  const pickBackgroundImage = async () => {
-    try {
-      const selected = await open({
-        title: 'Imagen de fondo de portada',
-        multiple: false,
-        directory: false,
-        filters: [{ name: 'Imágenes', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'] }],
+  // Carga la vista previa cada vez que cambia la imagen de fondo del borrador.
+  useEffect(() => {
+    const path = draft.design.cover.background_image.trim();
+    if (!path) {
+      setPreviewImage('');
+      return;
+    }
+    let cancelled = false;
+    api
+      .readAsset(path)
+      .then((dataUrl) => {
+        if (!cancelled) setPreviewImage(dataUrl);
+      })
+      .catch(() => {
+        // La vista previa se queda vacía si el archivo ya no está en assets/.
+        if (!cancelled) setPreviewImage('');
       });
-      if (typeof selected !== 'string') return;
-      const asset = await api.importImagePath(selected);
+    return () => {
+      cancelled = true;
+    };
+  }, [draft.design.cover.background_image]);
+
+  const importBackgroundFile = async (file: File) => {
+    if (!isImageFile(file)) {
+      setError('El archivo debe ser una imagen PNG, JPG, GIF, WebP o SVG.');
+      return;
+    }
+    setImageBusy(true);
+    setError('');
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      const asset = await api.importImageBase64(file.name, dataUrl);
+      // Se muestra al instante; el efecto anterior la recarga desde assets/.
+      setPreviewImage(dataUrl);
       patchCoverConfig({ background_image: asset.path });
     } catch (reason) {
-      setError(errorMessage(reason));
+      setError(`No se pudo importar la imagen: ${errorMessage(reason)}`);
+    } finally {
+      setImageBusy(false);
     }
+  };
+
+  const onBackgroundDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragOver(false);
+    const file = Array.from(event.dataTransfer.files).find(isImageFile);
+    if (file) void importBackgroundFile(file);
+    else setError('Suelta un archivo de imagen (PNG, JPG, GIF, WebP o SVG).');
   };
   const citations = draft.design.citations ?? { style: 'apa7' as CitationStyle, show_bibliography: true };
   const patchCitations = (patch: Partial<CitationsConfig>) => setDraft((current) => ({
@@ -272,15 +312,75 @@ export function DesignModal({ meta, fonts, onClose, onSaved }: DesignModalProps)
                 </button>
               ))}
             </div>
-            <div className="cover-background-row">
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void pickBackgroundImage()}>
-                <ImagePlus size={14} /> {draft.design.cover.background_image ? 'Cambiar imagen…' : 'Imagen de fondo…'}
-              </button>
-              {draft.design.cover.background_image && (
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => patchCoverConfig({ background_image: '' })}>
-                  Quitar imagen
+            <div
+              className={`cover-drop ${dragOver ? 'is-over' : ''} ${
+                draft.design.cover.background_image ? 'has-image' : ''
+              }`}
+              onDragOver={(event) => {
+                if (event.dataTransfer.types.includes('Files')) {
+                  event.preventDefault();
+                  setDragOver(true);
+                }
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={onBackgroundDrop}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  // Se limpia para poder volver a elegir el mismo archivo.
+                  event.target.value = '';
+                  if (file) void importBackgroundFile(file);
+                }}
+              />
+              <div className="cover-drop-thumb" aria-hidden>
+                {previewImage ? (
+                  <img src={previewImage} alt="" draggable={false} />
+                ) : (
+                  <ImagePlus size={20} />
+                )}
+              </div>
+              <div className="cover-drop-text">
+                <strong>
+                  {draft.design.cover.background_image
+                    ? 'Imagen de fondo lista'
+                    : 'Imagen de fondo de la portada'}
+                </strong>
+                <small>
+                  {imageBusy
+                    ? 'Importando imagen…'
+                    : 'Elige un archivo o arrástralo aquí. PNG, JPG, GIF, WebP o SVG.'}
+                </small>
+              </div>
+              <div className="cover-drop-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={imageBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {imageBusy ? (
+                    <LoaderCircle size={14} className="spin" />
+                  ) : (
+                    <ImagePlus size={14} />
+                  )}
+                  {draft.design.cover.background_image ? 'Cambiar imagen…' : 'Subir imagen…'}
                 </button>
-              )}
+                {draft.design.cover.background_image && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={imageBusy}
+                    onClick={() => patchCoverConfig({ background_image: '' })}
+                  >
+                    Quitar imagen
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="cover-layers-head">
@@ -352,21 +452,23 @@ export function DesignModal({ meta, fonts, onClose, onSaved }: DesignModalProps)
           {error && <div className="form-error" role="alert">{error}</div>}
         </div>
 
-        <aside className="design-preview" aria-label="Muestra de portada">
-          <span className="panel-kicker">Portada · muestra</span>
-          <div className="design-cover-sample" style={{ background: cover.paper, color: cover.ink }}>
-            {draft.book.publisher.trim() && <span className="design-cover-publisher" style={{ color: cover.accent }}>{draft.book.publisher}</span>}
-            <div className="design-cover-center">
-              <strong>{draft.book.title || 'Título del libro'}</strong>
-              {draft.book.subtitle.trim() && <><i style={{ background: cover.accent }} /><span>{draft.book.subtitle}</span></>}
-            </div>
-            <div className="design-cover-author">
-              <i style={{ background: cover.accent }} />
-              <span>{draft.book.author || 'Nombre del autor'}</span>
-              {draft.book.year > 0 && <small style={{ color: cover.accent }}>{draft.book.year}</small>}
-            </div>
-          </div>
-          <p>La portada final se compone automáticamente en el PDF.</p>
+        <aside className="design-preview" aria-label="Vista previa de la portada">
+          <span className="panel-kicker">Portada · vista previa</span>
+          <BookCover
+            className="design-cover-preview"
+            book={{
+              title: draft.book.title.trim() || 'Título del libro',
+              subtitle: draft.book.subtitle,
+              author: draft.book.author.trim() || 'Nombre del autor',
+              publisher: draft.book.publisher,
+              year: draft.book.year,
+              cover_background: draft.design.cover.background,
+              cover_layers: draft.design.cover.layers,
+            }}
+            palette={{ paper: cover.paper, ink: cover.ink, accent: cover.accent }}
+            backgroundImage={previewImage}
+          />
+          <p>La vista previa refleja el fondo, las capas y la tipografía tal como saldrán en el PDF.</p>
         </aside>
       </form>
     </Modal>
