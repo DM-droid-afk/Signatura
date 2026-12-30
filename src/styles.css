@@ -139,10 +139,12 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 .workbench.right-closed { grid-template-columns: 252px minmax(330px, 1fr) 18px; }
 .workbench.left-closed.right-closed { grid-template-columns: 18px minmax(330px, 1fr) 18px; }
 /* Pestaña lateral para ocultar/mostrar cada panel */
-.panel-tab { position: absolute; top: 50%; transform: translateY(-50%); z-index: 30; width: 18px; height: 58px; display: grid; place-items: center; padding: 0; color: var(--muted); background: var(--panel); border: 1px solid var(--line); cursor: pointer; }
+.panel-tab { position: absolute; top: 50%; transform: translateY(-50%); z-index: 10; width: 18px; height: 58px; display: grid; place-items: center; padding: 0; color: var(--muted); background: var(--panel); border: 1px solid var(--line); cursor: pointer; }
 .panel-tab:hover { color: var(--accent); background: var(--accent-soft); }
 .panel-tab-left { right: 0; border-right: none; border-radius: 6px 0 0 6px; }
 .panel-tab-right { left: 0; border-left: none; border-radius: 0 6px 6px 0; }
+/* Con un modal abierto las pestañas de los paneles quedan ocultas detrás */
+body:has(.modal-backdrop) .panel-tab { visibility: hidden; }
 /* Animaciones apagadas desde los ajustes */
 [data-animations="off"] *, [data-animations="off"] *::before, [data-animations="off"] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 .sidebar { min-width: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--panel); border-right: 1px solid var(--line); }
@@ -411,7 +413,7 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 .status-focus:hover { color: var(--accent); }
 
 /* Modales, formularios y avisos */
-.modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(18, 17, 15, .38); backdrop-filter: blur(7px); }
+.modal-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(18, 17, 15, .38); backdrop-filter: blur(7px); }
 .modal-panel { max-width: calc(100vw - 48px); max-height: min(88vh, 900px); display: flex; flex-direction: column; overflow: hidden; background: var(--panel-raised); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow); }
 .modal-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; padding: 20px 22px 14px; border-bottom: 1px solid var(--line); }
 .modal-header h2 { margin: 0; font: 500 23px var(--font-display); }
@@ -498,7 +500,7 @@ code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; }
 .template-card-tag { display: -webkit-box; overflow: hidden; color: var(--faint); font-size: 8px; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .template-description { margin: 8px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
 .form-error { padding: 9px 10px; color: var(--danger); background: color-mix(in srgb, var(--danger) 9%, transparent); border-radius: 4px; font-size: 10px; }
-.toast-stack { position: fixed; z-index: 40; right: 17px; bottom: 40px; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); }
+.toast-stack { position: fixed; z-index: 120; right: 17px; bottom: 40px; display: grid; gap: 8px; width: min(380px, calc(100vw - 32px)); }
 .toast { display: flex; align-items: center; gap: 9px; padding: 10px 11px; color: var(--ink); background: var(--panel-raised); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: var(--shadow); font-size: 11px; }
 .toast-icon { display: flex; color: var(--accent); }
 .toast-error .toast-icon { color: var(--danger); }
