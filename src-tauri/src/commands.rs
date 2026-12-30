@@ -192,6 +192,41 @@ pub fn close_project(state: State<'_, AppState>) -> Result<(), String> {
     Ok(())
 }
 
+/// Entrada de la estantería de inicio: el resumen o el error legible.
+#[derive(Debug, Serialize)]
+pub struct ProjectSummaryEntry {
+    pub path: String,
+    pub summary: Option<ProjectSummary>,
+    pub error: Option<String>,
+}
+
+/// Resume varios libros para la pantalla de inicio sin abrirlos en la sesión.
+///
+/// Se ejecuta en un hilo bloqueante para no congelar la ventana mientras lee
+/// metadatos y capítulos de cada carpeta.
+#[tauri::command]
+pub async fn project_summaries(paths: Vec<String>) -> Result<Vec<ProjectSummaryEntry>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .map(|path| match Project::summarize(&path) {
+                Ok(summary) => ProjectSummaryEntry {
+                    path,
+                    summary: Some(summary),
+                    error: None,
+                },
+                Err(error) => ProjectSummaryEntry {
+                    path,
+                    summary: None,
+                    error: Some(error.to_string()),
+                },
+            })
+            .collect()
+    })
+    .await
+    .map_err(|error| format!("No se pudieron cargar los libros recientes: {error}"))
+}
+
 #[tauri::command]
 pub fn save_meta(state: State<'_, AppState>, meta: ProjectFile) -> Result<ProjectFile, String> {
     state.with_project(|project| {

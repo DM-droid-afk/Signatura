@@ -830,6 +830,32 @@ pub struct ProjectPayload {
     pub fonts: Vec<String>,
 }
 
+/// Resumen ligero de un libro para la estantería de la pantalla de inicio.
+///
+/// Se calcula sin abrir el proyecto en la sesión activa y sin cargar fichas ni
+/// bibliografía: sólo metadatos, árbol, portada y el texto de los capítulos.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ProjectSummary {
+    pub root: String,
+    pub folder_name: String,
+    pub title: String,
+    pub subtitle: String,
+    pub author: String,
+    pub publisher: String,
+    pub year: i32,
+    pub template_id: String,
+    /// Fecha ISO de la última edición conocida (metadatos o capítulos).
+    pub updated_at: String,
+    pub words: u64,
+    pub chapters: usize,
+    pub scenes: usize,
+    /// Primeras palabras del cuerpo del libro, para la vista previa.
+    pub excerpt: String,
+    pub cover_background: CoverBackground,
+    pub cover_background_image: String,
+    pub cover_layers: Vec<CoverLayer>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

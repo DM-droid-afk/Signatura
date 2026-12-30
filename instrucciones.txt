@@ -226,9 +226,15 @@ Completado y comprobado en sesiones anteriores:
   inteligente (comillas, elipsis, raya); modo enfoque configurable; autoguardado,
   respaldo al cerrar y reapertura del último libro; velocidad de lectura y conteo
   de palabras configurable.
+- Inicio renovado: intro animada del logotipo al arrancar (una vez por sesión,
+  se salta con clic o tecla y respeta animaciones apagadas/movimiento reducido);
+  hero editorial con libro destacado; estantería con portadas reales dibujadas
+  desde el diseño del libro (fondo, capas, tipografía), extracto del cuerpo,
+  palabras, capítulos y escenas; estado vacío con las plantillas; resumen ligero
+  en Rust (`Project::summarize` + comando `project_summaries`, 42 pruebas).
 - Icono de aplicación de Windows.
 - Build frontend aprobado.
-- Pruebas núcleo aprobadas en el último control conocido: 41 pruebas.
+- Pruebas núcleo aprobadas en el último control conocido: 42 pruebas.
 - cargo check de Tauri aprobado en el último control conocido.
 
 ESTADO PENDIENTE REAL POR VERIFICAR ANTES DE CODIFICAR

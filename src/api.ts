@@ -9,6 +9,7 @@ import type {
   PreviewResult,
   ProjectFile,
   ProjectPayload,
+  ProjectSummaryEntry,
   ProseDoc,
   Reference,
   ResearchCard,
@@ -54,6 +55,10 @@ export const api = {
   openProject: (path: string) => invoke<ProjectPayload>('open_project', { path }),
 
   closeProject: () => invoke<void>('close_project'),
+
+  /** Resume varios libros en disco para la estantería de la pantalla de inicio. */
+  projectSummaries: (paths: string[]) =>
+    invoke<ProjectSummaryEntry[]>('project_summaries', { paths }),
 
   saveMeta: (meta: ProjectFile) => invoke<ProjectFile>('save_meta', { meta }),
 

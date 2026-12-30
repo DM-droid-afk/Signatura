@@ -295,6 +295,33 @@ export interface RecentProject {
   opened_at: string;
 }
 
+/** Resumen ligero de un libro en disco para la estantería de inicio. */
+export interface ProjectSummary {
+  root: string;
+  folder_name: string;
+  title: string;
+  subtitle: string;
+  author: string;
+  publisher: string;
+  year: number;
+  template_id: string;
+  updated_at: string;
+  words: number;
+  chapters: number;
+  scenes: number;
+  excerpt: string;
+  cover_background: CoverBackground;
+  cover_background_image: string;
+  cover_layers: CoverLayer[];
+}
+
+/** Resultado de resumir un libro: resumen o error legible. */
+export interface ProjectSummaryEntry {
+  path: string;
+  summary: ProjectSummary | null;
+  error: string | null;
+}
+
 export interface SearchHit {
   node: OutlineNode;
   path: string[];

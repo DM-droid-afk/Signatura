@@ -21,6 +21,7 @@ fn main() {
             commands::create_project,
             commands::open_project,
             commands::close_project,
+            commands::project_summaries,
             commands::save_meta,
             commands::save_document,
             commands::add_node,

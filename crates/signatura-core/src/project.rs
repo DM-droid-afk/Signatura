@@ -250,6 +250,91 @@ impl Project {
         }
     }
 
+    /// Resume un libro en disco sin abrirlo en la sesión activa.
+    ///
+    /// Lee metadatos, árbol y capítulos para alimentar la estantería de la
+    /// pantalla de inicio (portada, palabras, capítulos y un extracto breve).
+    pub fn summarize(root: impl AsRef<Path>) -> Result<ProjectSummary> {
+        let mut target = root.as_ref().to_path_buf();
+        if target.is_file() {
+            if let Some(parent) = target.parent() {
+                target = parent.to_path_buf();
+            }
+        }
+        let root = fs::canonicalize(&target).with_path(&target)?;
+
+        let current_meta = root.join("signatura.toml");
+        let legacy_meta = root.join("project.toml");
+        let meta_path = if current_meta.is_file() {
+            current_meta
+        } else {
+            legacy_meta
+        };
+        if !meta_path.is_file() {
+            return Err(CoreError::InvalidProject(format!(
+                "la carpeta no contiene signatura.toml ({})",
+                root.display()
+            )));
+        }
+        let meta_text = fs::read_to_string(&meta_path).with_path(&meta_path)?;
+        let meta: ProjectFile = toml::from_str(&meta_text).map_err(|e| CoreError::Parse {
+            path: meta_path.clone(),
+            message: e.message().to_string(),
+        })?;
+
+        let outline_rel = if meta.project.outline_file.trim().is_empty() {
+            "outline.json"
+        } else {
+            meta.project.outline_file.as_str()
+        };
+        let outline_path = root.join(outline_rel);
+        let outline_text = fs::read_to_string(&outline_path).with_path(&outline_path)?;
+        let outline: Outline = serde_json::from_str(&outline_text).map_err(|e| CoreError::Parse {
+            path: outline_path.clone(),
+            message: e.to_string(),
+        })?;
+
+        let mut words = 0u64;
+        let mut chapters = 0usize;
+        let mut scenes = 0usize;
+        let mut latest = meta.project.updated_at.clone();
+        let mut excerpt = String::new();
+        let chapters_dir = root.join("chapters");
+        summarize_nodes(
+            &outline.nodes,
+            &chapters_dir,
+            &mut words,
+            &mut chapters,
+            &mut scenes,
+            &mut latest,
+            &mut excerpt,
+        );
+
+        let folder_name = root
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| meta.book.title.clone());
+
+        Ok(ProjectSummary {
+            root: root.to_string_lossy().to_string(),
+            folder_name,
+            title: meta.book.title.clone(),
+            subtitle: meta.book.subtitle.clone(),
+            author: meta.book.author.clone(),
+            publisher: meta.book.publisher.clone(),
+            year: meta.book.year,
+            template_id: meta.project.template_id.clone(),
+            updated_at: latest,
+            words,
+            chapters,
+            scenes,
+            excerpt,
+            cover_background: meta.design.cover.background,
+            cover_background_image: meta.design.cover.background_image.clone(),
+            cover_layers: meta.design.cover.layers.clone(),
+        })
+    }
+
     // ------------------------------------------------------------------
     // Rutas
     // ------------------------------------------------------------------
@@ -1026,6 +1111,86 @@ fn project_readme(meta: &ProjectFile) -> String {
 /// Exporta utilidades internas usadas por pruebas y por la capa Tauri.
 pub use crate::outline as tree;
 
+/// Recorre el árbol para el resumen ligero de la pantalla de inicio: suma
+/// palabras, cuenta capítulos y escenas, sigue la fecha más reciente y guarda
+/// el primer texto del cuerpo como extracto.
+#[allow(clippy::too_many_arguments)]
+fn summarize_nodes(
+    nodes: &[OutlineNode],
+    chapters_dir: &Path,
+    words: &mut u64,
+    chapters: &mut usize,
+    scenes: &mut usize,
+    latest: &mut String,
+    excerpt: &mut String,
+) {
+    for node in nodes {
+        match node.kind {
+            NodeKind::Chapter => *chapters += 1,
+            NodeKind::Scene => *scenes += 1,
+            _ => {}
+        }
+        if node.kind.has_document() && is_safe_id(&node.id) {
+            let path = chapters_dir.join(format!("{}.json", node.id));
+            if let Ok(text) = fs::read_to_string(&path) {
+                if let Ok(stored) = serde_json::from_str::<StoredDocument>(&text) {
+                    *words += stored.document.stats().words;
+                    if stored.updated_at > *latest {
+                        *latest = stored.updated_at.clone();
+                    }
+                    // El extracto sale del primer cuerpo con texto (capítulos,
+                    // escenas o apéndices), no de los créditos ni la dedicatoria.
+                    if excerpt.is_empty()
+                        && matches!(
+                            node.kind,
+                            NodeKind::Chapter | NodeKind::Scene | NodeKind::Appendix
+                        )
+                    {
+                        let plain = stored.document.plain_text();
+                        let normalized = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+                        if !normalized.is_empty() {
+                            *excerpt = truncate_excerpt(&normalized, 150);
+                        }
+                    }
+                }
+            }
+        }
+        summarize_nodes(
+            &node.children,
+            chapters_dir,
+            words,
+            chapters,
+            scenes,
+            latest,
+            excerpt,
+        );
+    }
+}
+
+/// Recorta un texto a `max` caracteres respetando palabras y con elipsis.
+fn truncate_excerpt(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    for word in text.split_whitespace() {
+        let extra = if out.is_empty() {
+            word.chars().count()
+        } else {
+            word.chars().count() + 1
+        };
+        if out.chars().count() + extra > max {
+            break;
+        }
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(word);
+    }
+    out.push('…');
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1252,5 +1417,66 @@ mod tests {
             .filter(|e| e.file_name() != "archivo.txt")
             .collect();
         assert!(leftovers.is_empty(), "quedaron temporales: {leftovers:?}");
+    }
+
+    #[test]
+    fn resume_libros_para_la_estanteria_de_inicio() {
+        let parent = tempdir().unwrap();
+        let mut project = Project::create(
+            parent.path(),
+            "Libro resumen",
+            "Autora",
+            "Un subtítulo",
+            "Editorial",
+            "es",
+            "novela_clasica",
+        )
+        .unwrap();
+
+        fn first_scene(nodes: &[OutlineNode]) -> Option<String> {
+            for node in nodes {
+                if node.kind == NodeKind::Scene {
+                    return Some(node.id.clone());
+                }
+                if let Some(found) = first_scene(&node.children) {
+                    return Some(found);
+                }
+            }
+            None
+        }
+
+        let scene_id = first_scene(&project.outline.nodes).unwrap();
+        let frase = "Una frase breve para la vista previa del libro.";
+        project
+            .save_document(&scene_id, ProseDoc {
+                node_type: "doc".to_string(),
+                content: vec![ProseNode::paragraph(frase)],
+            })
+            .unwrap();
+
+        let summary = Project::summarize(&project.root).unwrap();
+        assert_eq!(summary.title, "Libro resumen");
+        assert_eq!(summary.subtitle, "Un subtítulo");
+        assert_eq!(summary.author, "Autora");
+        assert_eq!(summary.publisher, "Editorial");
+        assert_eq!(summary.template_id, "novela_clasica");
+        assert_eq!(summary.chapters, 2);
+        assert_eq!(summary.scenes, 2);
+        assert_eq!(summary.excerpt, frase);
+        assert_eq!(summary.cover_background, project.meta.design.cover.background);
+        let expected_words: u64 = project
+            .documents
+            .values()
+            .map(|document| document.stats().words)
+            .sum();
+        assert_eq!(summary.words, expected_words);
+        assert!(summary.words >= 8);
+
+        // Pasada la ruta del archivo de metadatos también se resuelve la carpeta.
+        let from_meta = Project::summarize(project.root.join("signatura.toml")).unwrap();
+        assert_eq!(from_meta.root, summary.root);
+
+        // Una carpeta ajena no rompe la estantería: devuelve error legible.
+        assert!(Project::summarize(parent.path()).is_err());
     }
 }
