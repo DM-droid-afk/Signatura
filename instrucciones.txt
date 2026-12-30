@@ -1,0 +1,457 @@
+INSTRUCCIONES PARA CONTINUAR EL DESARROLLO DE SIGNATURA
+========================================================
+
+FECHA DE ESTE REGISTRO
+----------------------
+29 de diciembre de 2026
+
+OBJETIVO GENERAL
+----------------
+Construir una aplicación de escritorio completa en Rust para escribir, organizar, maquetar y exportar libros completos: novelas, ensayos, libros técnicos y académicos.
+
+La aplicación debe eliminar el flujo clásico de procesadores de texto y ofrecer una experiencia local-first, profesional, rápida y minimalista. El usuario trabaja con una carpeta portátil que contiene todos los archivos de un libro.
+
+ANTES DE CONTINUAR
+------------------
+Este archivo describe el producto objetivo y el estado conocido a la fecha. No sustituye la comprobación del código.
+
+Antes de implementar o afirmar un avance:
+1. Ejecuta git status si el repositorio está inicializado.
+2. Revisa los archivos relevantes.
+3. Ejecuta npm run build.
+4. Ejecuta cargo test -p signatura-core.
+5. Ejecuta cargo check -p signatura.
+6. No borres ni reescribas cambios que parezcan trabajo existente sin revisar su propósito.
+7. Conserva compatibilidad con project.toml antiguo y usa signatura.toml para proyectos nuevos.
+
+STACK TECNOLÓGICO
+-----------------
+- Tauri v2 para la aplicación de escritorio.
+- React 19 + TypeScript + Vite en el frontend.
+- Rust en el backend y en signatura-core.
+- Typst 0.15.1 embebido para composición y PDF.
+- TipTap 3 / StarterKit / TableKit para el editor enriquecido.
+- Lucide React para iconos.
+- Almacenamiento local con archivos abiertos y portables.
+- Guardado automático atómico y snapshots locales.
+
+JUSTIFICACIÓN DE LA ARQUITECTURA
+--------------------------------
+Tauri se mantiene porque permite un frontend rico sin cargar el sistema con una interfaz nativa escrita manualmente, conserva comandos Rust seguros y ofrece acceso directo al sistema de archivos, tipografía y procesamiento local.
+
+Typst se mantiene como motor principal porque permite compilar documentos paginados de calidad editorial desde Rust sin depender de una CLI externa.
+
+Crates principales conocidas en el proyecto:
+- chrono
+- serde / serde_json
+- toml
+- tempfile
+- thiserror
+- typst / typst-kit / typst-layout / typst-pdf / typst-render
+- uuid
+- tauri / tauri-plugin-dialog / tauri-plugin-opener
+
+Antes de añadir cualquier dependencia nueva, verifica su compatibilidad con Rust, Tauri v2, React/TipTap y Typst 0.15.1. No uses crates duplicadas ni soluciones externas si ya existe una implementación compatible en el proyecto.
+
+ESTRUCTURA ACTUAL DEL REPOSITORIO
+---------------------------------
+Raíz:
+- Cargo.toml: workspace con signatura-core y src-tauri.
+- package.json: scripts y dependencias frontend.
+- vite.config.ts: configuración de Vite.
+- tsconfig.json: configuración de TypeScript.
+- dist/: artefactos de compilación frontend.
+- target/: artefactos Rust, no versionar.
+- node_modules/: dependencias frontend, no versionar.
+- src/: frontend React/TypeScript.
+- src-tauri/: aplicación Tauri y comandos Rust.
+- crates/signatura-core/: modelo, proyecto, árbol, TipTap serializado y renderizado Typst.
+- examples/, crates/cli, crates/core, crates/shared, crates/ui/: código heredado o experimental excluido del workspace activo.
+
+Estructura frontend relevante:
+- src/App.tsx: contenedor principal, apertura y creación de proyectos, guardado, exportación y estado global.
+- src/api.ts: puente tipado con comandos Tauri.
+- src/types.ts: tipos compartidos con Rust.
+- src/components/Welcome.tsx: bienvenida y proyectos recientes.
+- src/components/NewProjectModal.tsx: creación de proyectos.
+- src/components/Sidebar.tsx: estructura, búsqueda y operaciones del árbol.
+- src/components/EditorPane.tsx: editor TipTap, formato enriquecido, búsqueda/reemplazo y pestañas de documento.
+- src/components/DesignModal.tsx: datos del libro y configuración editorial.
+- src/components/Modal.tsx: modal accesible.
+- src/components/ThemeToggle.tsx: selección de tema.
+- src/lib/search.ts: búsqueda global.
+- src/lib/tree.ts: etiquetas y catálogos compartidos.
+- src/lib/storage.ts: preferencias locales, recientes y meta diaria.
+- src/styles.css: diseño editorial, temas y estilos responsivos.
+
+Estructura Rust relevante:
+- crates/signatura-core/src/model.rs: metadatos, diseño, tipografía y documentos ProseMirror.
+- crates/signatura-core/src/project.rs: estructura local, lectura/escritura, snapshots y compatibilidad.
+- crates/signatura-core/src/outline.rs: árbol y operaciones de nodos.
+- crates/signatura-core/src/render.rs: generación Typst, PDF y vista previa.
+- crates/signatura-core/src/templates.rs: plantillas iniciales.
+- crates/signatura-core/src/error.rs: errores tipados.
+- src-tauri/src/commands.rs: puentes Tauri.
+- src-tauri/src/main.rs: registro de plugins y comandos.
+
+ESTRUCTURA DE UN PROYECTO DE LIBRO
+----------------------------------
+Signatura 1.x usa preferentemente:
+
+libro/
+  signatura.toml       Metadatos, plantilla, página, tipografía y exportación.
+  outline.json         Árbol de capítulos y propiedades de inclusión.
+  chapters/            Documentos JSON/ProseMirror por nodo.
+  assets/              Imágenes, fuentes y portadas locales.
+  refs/                Bibliografía .bib / CSL-JSON y referencias.
+  research/            Fichas futuras de personajes, lugares, líneas de tiempo y notas.
+  .history/            Copias de seguridad y snapshots locales.
+  README.md            Información mínima del proyecto.
+
+Compatibilidad heredada:
+- project.toml debe seguir siendo reconocido como archivo antiguo.
+- Los proyectos nuevos deben usar signatura.toml.
+- No reemplazar automáticamente datos heredados sin migración segura.
+- Mantener assets/ y refs/ como rutas relativas dentro del libro.
+
+ESQUEMA DE DATOS ACTUAL
+-----------------------
+El archivo signatura.toml contiene al menos:
+- project: identidad, versión del esquema, plantilla, fechas y rutas relativas.
+- book: título, subtítulo, autor, editorial, año, idioma, ISBN y descripción.
+- design.page: tamaño, dimensiones personalizadas y márgenes.
+- design.typography: fuentes, tamaño, interlineado, sangría, justificación e hifenación.
+- design.header_footer: encabezados pares/impares, folios, preliminares y reinicio.
+- design.cover: fondo de portada.
+
+Los documentos viven en chapters/{id}.json con un documento ProseMirror/TipTap:
+- type: doc
+- content: arreglo de nodos
+- nodos conocidos: paragraph, heading, text, blockquote, bulletList, orderedList, listItem, codeBlock, horizontalRule, table, tableRow, tableCell y marks de bold, italic, strike, code y link.
+
+Cada nodo del outline contiene:
+- id
+- title
+- kind
+- children
+- notes
+- include_in_export
+
+Tipos de nodo soportados:
+- part
+- chapter
+- scene
+- appendix
+- cover
+- copyright
+- dedication
+- epigraph
+- preface
+- toc
+
+ESTADO ACTUAL IMPLEMENTADO
+--------------------------
+Completado y comprobado en sesiones anteriores:
+- Proyecto de escritorio Tauri v2 con React/TypeScript.
+- Creación y apertura de proyectos locales.
+- Compatibilidad de lectura con project.toml antiguo.
+- Creación de signatura.toml en proyectos nuevos.
+- Árbol editable de partes, capítulos, escenas, preliminares y apéndices.
+- Búsqueda global por títulos, texto y notas.
+- Drag and drop/reordenación del árbol.
+- Inclusión/exclusión de nodos en la exportación.
+- Editor TipTap con encabezados, texto enriquecido, listas, tablas, enlaces, separadores, código y buscar/reemplazar con Regex.
+- Guardado automático atómico de documentos.
+- Historial/snapshots locales.
+- Modos claro, oscuro y AMOLED.
+- Modo enfoque, máquina de escribir y resaltado de párrafo.
+- Contadores de palabras y tiempo de lectura.
+- Datos bibliográficos básicos del libro.
+- Tamaños de página estándar, personalizada, márgenes y páginas espejo.
+- Tipografías incluidas y descubrimiento de fuentes instaladas.
+- Tamaño de cuerpo, interlineado, sangría, separación y alineación de títulos.
+- Fondo de portada sólido: papel, tinta, borgoña, bosque y pizarra.
+- Vista previa PDF con rasterizado de Typst.
+- Exportación PDF con marcadores/navegación.
+- Configuración de encabezados pares e impares.
+- Configuración de folios, preliminares romanos, reinicio en cuerpo y ocultamiento del folio en la primera página de capítulos.
+- Notas al pie y notas finales de extremo a extremo: nodo `noteReference` de TipTap
+  (átomo inline con id, kind y body serializados en chapters/{id}.json), panel
+  contextual para editar el texto, numeración automática en el PDF (notas al pie
+  por capítulo con contador de Typst; notas finales numeradas y listadas al final
+  de cada documento) y pruebas de serialización y composición.
+- Imágenes y assets de extremo a extremo: nodo `image` de TipTap con src
+  relativo, pie, alineación y ancho; inserción por selector, arrastre y
+  portapapeles; copia segura a assets/ con nombre único y validación de tipo y
+  peso; composición Typst con `figure` numerada; vista previa en el editor
+  mediante data URL; pruebas de importación, rutas relativas y PDF real.
+- Investigación y fichas de extremo a extremo: tipos `ResearchCard` (personaje,
+  lugar, línea de tiempo con sucesos, nota libre) con etiquetas y enlaces
+  reservados, persistidos en research/{id}.json; comandos Tauri de creación,
+  guarda y borrado; panel del inspector con lista, filtros, alta edición y
+  autoguardado; búsqueda global integrada en la barra lateral.
+- Base de bibliografía (núcleo): modelo `Reference` con tipos de fuente, autores
+  y campos citables; parser y serializador BibTeX (`.bib`) con claves de cita
+  plegadas; persistencia en refs/references.json con importación/exportación,
+  comandos Tauri (guardar, borrar, importar, exportar) y pruebas de parseo,
+  ida y vuelta y biblioteca.
+- Motor de citación: estilos APA 7, MLA, Chicago (autor-fecha), IEEE y Vancouver
+  con citas en el texto y entradas de bibliografía; `design.citations`
+  (estilo + incluir bibliografía) configurable desde el diseño; nodo `citation`
+  de ProseMirror renderizado en Typst y bibliografía final sólo con las obras
+  citadas, verificada en PDF real.
+- Gestión de la biblioteca en el inspector: lista con búsqueda, alta/edición/
+  borrado de fuentes (autores en formato BibTeX), e importar/exportar `.bib`
+  desde disco; el inspector es desplazable para acoger todas las secciones. En
+  el editor, el botón «Citar» abre un selector con búsqueda que inserta el nodo
+  `citation` en el cursor.
+- Portada por capas: fondo sólido o imagen de `assets/`, capas de texto con rol
+  (título, subtítulo, autor, editorial, año o libre), posición vertical,
+  alineación, tamaño, fuente y negrita/cursiva; compositor clásico de reserva
+  cuando no hay capas; editor de capas en el modal de Diseño y exportación
+  separada de la portada a PDF y PNG (verificada en pruebas).
+- Exportadores multi formato: Markdown, HTML autocontenido, EPUB 3 y DOCX
+  editable, todos a partir de los documentos ProseMirror (sin Typst), con citas,
+  notas y bibliografía; menú «Exportar» en la barra de herramientas. EPUB y DOCX
+  usan un escritor ZIP propio (sin dependencias) verificado estructuralmente; el
+  DOCX incrusta las imágenes de assets/.
+- Empaquetado de escritorio con Tauri: instaladores Windows MSI y NSIS
+  generados y verificados (`Signatura_0.1.0_x64`). Inspector reorganizado en
+  pestañas (Libro, Investigación, Bibliografía).
+- Icono de aplicación de Windows.
+- Build frontend aprobado.
+- Pruebas núcleo aprobadas en el último control conocido: 41 pruebas.
+- cargo check de Tauri aprobado en el último control conocido.
+
+ESTADO PENDIENTE REAL POR VERIFICAR ANTES DE CODIFICAR
+------------------------------------------------------
+No afirmar que está implementado hasta abrir el código y comprobarlo:
+- Optimización de peso de las imágenes importadas.
+- Ajuste de texto alrededor de la imagen.
+- Autocompletado @apellido2024 al teclear en el editor (la cita ya se inserta
+  con el botón «Citar» y un selector con búsqueda).
+- Importación/exportación CSL-JSON (opcional; el .bib ya funciona).
+- Encabezados/pies visualmente perfeccionados en todos los casos.
+- Corrector ortográfico avanzado.
+- Meta diaria persistente y completa en inspector.
+- Pestañas adicionales del inspector de notas, citas y diseño estadístico.
+- Interfaz de enlazado de fichas a nodos del árbol (el campo `links` ya existe
+  en el modelo; falta la UI para asignar y mostrar los enlaces).
+- Exportación parcial de capítulos seleccionados.
+- ODT/RTF si se consideran viables.
+- Ampliar las pruebas de los exportadores (abrirlos en aplicaciones reales).
+
+Bibliografía y citas: funcionales de punta a punta. La biblioteca se gestiona en
+el inspector (lista, búsqueda, alta/edición/borrado e importar/exportar .bib),
+las citas se insertan con el selector «Citar» del editor y se componen con el
+estilo del libro, y la bibliografía final sólo incluye las obras citadas
+(verificada en PDF). Refinamiento menor pendiente: autocompletado @apellido2024.
+
+Bibliografía, citas, portada por capas, los cuatro exportadores (Markdown,
+HTML, EPUB 3 y DOCX), el empaquetado de escritorio (instaladores MSI/NSIS
+verificados) y las pestañas del inspector: cerrados y verificados. Queda por
+pulir:
+1. Exportación parcial de capítulos seleccionados (la exclusión por nodo ya
+   existe; falta una acción de «exportar selección»).
+2. Pruebas de extremo a extremo del flujo completo.
+3. Ejecutar npm run build, cargo test -p signatura-core y cargo check -p signatura.
+
+Refinamientos menores: autocompletado @apellido2024, optimización de peso de
+imágenes, ajuste de texto alrededor de la imagen, corrector ortográfico, meta
+diaria, enlazado de fichas y CSL-JSON.
+
+Decisión documentada (notas, 29-dic-2026): las notas finales se componen al
+final de cada documento (capítulo, escena, apéndice, etc.) con su propia
+numeración; la colocación global (final de libro o por capítulo) quedará como
+configuración futura en design. Las notas al pie reinician su contador en cada
+título de capítulo mediante `#counter(footnote).update(0)`.
+
+Decisión documentada (imágenes, 29-dic-2026): la vista previa de imágenes en el
+editor se sirve con el comando `read_asset` (data URL) porque la carpeta del
+libro la elige el usuario y el scope estático del protocolo de assets de Tauri
+no cubre rutas arbitrarias; sólo se permiten rutas dentro de assets/. Quedan
+pendientes la optimización de peso y el ajuste de texto alrededor de la imagen.
+
+Decisión documentada (investigación, 29-dic-2026): las fichas se guardan una a
+una en research/{id}.json (mismo patrón atómico que chapters/). El panel del
+inspector usa lista y edición en vista maestra-detalle para caber en la columna
+estrecha, con autoguardado diferido. El campo `links` ya permite vincular fichas
+a nodos del árbol, pero la UI de enlazado queda para una fase posterior.
+
+Decisión documentada (bibliografía, 29-dic-2026): las fuentes se guardan en un
+único refs/references.json (biblioteca portable) en vez de un archivo por
+fuente, porque la importación/exportación .bib trabaja sobre el conjunto. El
+parser BibTeX es propio (sin dependencias pesadas) y cubre entradas, campos con
+llaves/comillas/tokens, autores «and» y claves de cita plegadas sin acentos; no
+expande macros @string. CSL-JSON queda como mejora futura opcional.
+
+Decisión documentada (citas, 29-dic-2026): la cita se inserta desde un selector
+con búsqueda (botón «Citar») en lugar de depender sólo del autocompletado
+@apellido2024, que queda como refinamiento. El nodo `citation` guarda sólo la
+`key`; el texto de la cita y la bibliografía los compone signatura-core según
+design.citations, de modo que el editor no duplica la lógica de estilos. Los
+autores se editan como texto «Apellido, Nombre and …» y se parsean en el
+cliente con la misma convención BibTeX.
+
+Decisión documentada (portada, 29-dic-2026): la portada conserva la composición
+clásica cuando `design.cover.layers` está vacío (compatibilidad con proyectos
+antiguos); con capas, cada texto se coloca por porcentaje de altura con
+alineación, tamaño, fuente y color propios. La imagen de fondo es una ruta
+relativa de `assets/` servida por el mismo `BookWorld` que las imágenes del
+cuerpo. La exportación de portada reutiliza el preámbulo y compone sólo esa
+página, en PDF y PNG.
+
+Después de cerrar exportadores:
+- Completar paneles del inspector (pestañas para Progreso, Composición,
+  Investigación y Bibliografía, que ya acumulan varias secciones).
+- Integrar plantillas finales.
+- Añadir pruebas de extremo a extremo y empaquetado de escritorio.
+
+MECÁNICA DE IMPLEMENTACIÓN
+--------------------------
+Avanzar por bloques pequeños y verificables.
+
+Para cada bloque:
+- Exponer primero el modelo de datos Rust.
+- Mantener serde serializable y valores por defecto compatibles.
+- Conectar el comando Tauri necesario.
+- Conectar la interfaz React/TypeScript.
+- Actualizar la generación Typst o el exportador correspondiente.
+- Añadir pruebas unitarias.
+- Ejecutar comprobaciones.
+- Informar solo lo relevante al terminar el bloque.
+
+No desactivar características por silenciar TypeScript o Rust. No dejar placeholders disfrazados de funcionalidades completas. No introducir texto de relleno ni diseño imitativo de IA.
+
+DISEÑO/UI/UX REQUERIDO
+----------------------
+- Minimalismo editorial sobrio.
+- Sin neones ni gradientes típicos de interfaces de IA.
+- Tema claro cálido, tema oscuro gris carbón y tema negro puro AMOLED.
+- Tres paneles colapsables:
+  1. izquierda: estructura y búsqueda.
+  2. centro: editor escrito sin distracciones.
+  3. derecha: inspector contextual.
+- Modo enfoque/zen.
+- Resaltado opcional del párrafo activo.
+- Máquina de escribir con scroll centrado.
+- Tipografía cuidada y microinteracciones discretas.
+
+EDITOR COMPLETO REQUERIDO
+-------------------------
+- Títulos/subtítulos y jerarquías.
+- Negrita, cursiva, tachado y código.
+- Citas en bloque.
+- Listas y separadores.
+- Código en línea/bloque.
+- Tablas.
+- Atajos Ctrl+B, Ctrl+I y Ctrl+K.
+- Buscar/reemplazar literal y Regex.
+- Notas al pie y finales.
+- Contador de palabras por escena/capítulo/libro.
+- Corrector ortográfico.
+
+IMÁGENES REQUERIDAS
+-------------------
+- Inserción por drag & drop.
+- Inserción desde portapapeles.
+- Selector de archivos.
+- Copia segura a assets/.
+- Referencias relativas.
+- Optimización de peso.
+- Alineación izquierda/centro/derecha/ancho completo.
+- Escala/tamaño.
+- Pie de figura numerado automáticamente.
+- Ajuste de texto alrededor de la imagen si Typst lo permite sin comprometer la maquetación.
+
+GESTIÓN ACADÉMICA REQUERIDA
+---------------------------
+- Importar/exportar .bib y BibTeX.
+- Añadir fuentes manualmente: libro, artículo, web, tesis y otros tipos relevantes.
+- Comando rápido tipo @apellido2024.
+- Estilos: APA 7, MLA, Chicago, IEEE y Vancouver.
+- Referencias usadas y bibliografía final automática.
+- Numeración de tablas y figuras.
+- Índice de tablas y figuras para tesis y libros académicos.
+
+PORTADAS Y PRELIMINARES REQUERIDOS
+-------------------------------
+- Fondo sólido o imagen.
+- Capas editables de texto.
+- Título, subtítulo, autor y editorial.
+- Posición, alineación, tamaño y fuente por capa.
+- Portada integrada o exportación separada PNG/PDF.
+- Portadilla.
+- Créditos/derechos.
+- Dedicatoria.
+- Epígrafe.
+- Prefacio.
+- Índice automático.
+
+MAQUETACIÓN REQUERIDA
+---------------------
+- Carta, A4, A5, media carta y tamaños KDP.
+- Tamaño personalizado.
+- Márgenes superior, inferior, interior/exterior y gutter.
+- Páginas espejo.
+- Encabezados distintos para pares e impares.
+- Numeración romana y arábiga.
+- Ocultamiento de folio en apertura de capítulo.
+- Fuentes instaladas y paquete editorial.
+- Tamaño, interlineado, espaciado, sangría y hifenación.
+- Plantillas: novela clásica, ensayo moderno, tesis académica, técnico/manual y en blanco.
+
+EXPORTACIÓN REQUERIDA
+---------------------
+- PDF editorial mediante Typst.
+- EPUB 3 con portada y metadatos.
+- DOCX editable conservando estilos, imágenes y notas.
+- Markdown limpio.
+- HTML limpio.
+- ODT/RTF si se valida su viabilidad.
+- Libro completo o capítulos seleccionados.
+
+PRUEBAS REQUERIDAS
+------------------
+- Serialización de proyecto.
+- Lectura de project.toml heredado.
+- Migración compatible a signatura.toml.
+- Operaciones del árbol.
+- Escritura y lectura atómica.
+- Modelo y serialización de notas/citas.
+- Conversión ProseMirror/TipTap a Typst.
+- Exportación PDF real con encabezado verificable.
+- Gestión de referencias.
+- Estilos de citación.
+- Exportación EPUB válida.
+- Exportación DOCX válida.
+- Exportación Markdown/HTML limpia.
+- Prueba de imágenes relativas.
+- Prueba de snapshots.
+- Build frontend.
+- cargo check de Tauri.
+
+REGLAS DE CODIFICACIÓN
+----------------------
+- Código limpio, idiomático y modular.
+- Errores explícitos, sin unwrap() innecesarios en producción.
+- Comentarios útiles en español cuando aporten contexto.
+- Responder siempre en español.
+- No hardcodear claves, credenciales o tokens.
+- Usar variables de entorno para información sensible.
+- Mantener dependencias mínimas.
+- Priorizar modo oscuro/AMOLED en interfaces.
+- No convertir prototipos visuales en funcionalidades falsas.
+- Documentar decisiones que afecten migración o formatos abiertos.
+
+CRITERIO DE FINALIZACIÓN
+------------------------
+El proyecto no puede considerarse terminado únicamente por compilar. Solo debe considerarse completo cuando:
+- Todas las fases anteriores estén implementadas.
+- Las herramientas exportadas puedan abrirse en aplicaciones objetivo reales.
+- Las pruebas unitarias e integrales relevantes pasen.
+- Los formatos locales sean portables y no dependan de rutas absolutas.
+- PDF, EPUB, DOCX, Markdown y HTML tengan al menos una prueba funcional.
+- La interfaz tenga los tres paneles, temas, búsqueda, inspector y editor completos.
+- Las migraciones antiguas sigan funcionando.
+- El empaquetado Tauri pueda generar una aplicación de escritorio en Windows.

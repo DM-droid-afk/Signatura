@@ -1,0 +1,1 @@
+// Core library for the mybook application.

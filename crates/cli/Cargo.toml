@@ -1,0 +1,13 @@
+[package]
+name = "mybook-cli"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "mybook-cli"
+path = "src/main.rs"
+
+[dependencies]
+tauri = { path = "../src-tauri", version = "2", features = ["tauri-api"] }
+serde = { version = "1", features = ["derive"] }
+anyhow = "1"

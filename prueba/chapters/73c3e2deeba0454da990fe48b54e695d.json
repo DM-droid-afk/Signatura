@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "73c3e2deeba0454da990fe48b54e695d",
+  "updated_at": "2026-12-30T01:27:39Z",
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "© 2026 DM"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Prueba"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Todos los derechos reservados. Queda prohibida la reproducción total o parcial de esta obra sin la autorización previa y por escrito de su autor, salvo citas breves con fines de reseña o estudio."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Signatura",
+  "version": "0.1.0",
+  "identifier": "app.signatura.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Signatura",
+        "width": 1440,
+        "height": 920,
+        "minWidth": 1060,
+        "minHeight": 680,
+        "resizable": true,
+        "center": true,
+        "backgroundColor": "#f4f0e8"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "Taller de libros local-first",
+    "longDescription": "Escribe, organiza y maqueta libros completos con tipografía editorial y exportación a PDF mediante Typst.",
+    "icon": ["icons/icon.ico"]
+  }
+}

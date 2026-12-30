@@ -1,0 +1,23 @@
+[package]
+name = "mi-libro"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+
+[book]
+title = "Título del libro"
+subtitle = "Subtítulo opcional"
+author = "Autor Nombre"
+publisher = "Casa Editorial"
+language = "es"
+created_at = "2026-12-28T00:00:00Z"
+updated_at = "2026-12-28T00:00:00Z"
+
+template = "novela-clasica"
+
+page = { size = "A5", margins = { top = 2.5, bottom = 2.5, left = 2.5, right = 2.5, gutter = 1.5 } }
+
+font = { family = "EB Garamond", size = 12, line_height = 1.5, hyphenation = true }
+
+export = { pdf = true, epub = true, docx = true, markdown = false }

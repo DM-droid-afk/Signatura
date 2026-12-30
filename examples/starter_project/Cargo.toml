@@ -1,0 +1,10 @@
+[package]
+name = "starter-project"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+mybook-core = { path = "../../crates/core" }
+mybook-shared = { path = "../../crates/shared" }
+mybook-ui = { path = "../../crates/ui" }
+mybook-cli = { path = "../../crates/cli" }

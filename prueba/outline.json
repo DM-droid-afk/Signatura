@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "1d23b499e3824511b0cbba3ec31e0159",
+      "title": "Portada",
+      "kind": "cover",
+      "children": [],
+      "notes": "",
+      "include_in_export": true
+    },
+    {
+      "id": "73c3e2deeba0454da990fe48b54e695d",
+      "title": "Créditos",
+      "kind": "copyright",
+      "children": [],
+      "notes": "",
+      "include_in_export": true
+    },
+    {
+      "id": "279b020ea79b454ca76e14fcf9cf195f",
+      "title": "Dedicatoria",
+      "kind": "dedication",
+      "children": [],
+      "notes": "",
+      "include_in_export": true
+    },
+    {
+      "id": "2e33942fb9384d0bba68d6ce7ee27e2b",
+      "title": "Índice",
+      "kind": "toc",
+      "children": [],
+      "notes": "",
+      "include_in_export": true
+    },
+    {
+      "id": "79c78fc8959a4f5e9dbe514651c5b456",
+      "title": "Primera parte",
+      "kind": "part",
+      "children": [
+        {
+          "id": "881ccfeb33954e87b9790ada8a84a708",
+          "title": "Neblina",
+          "kind": "chapter",
+          "children": [
+            {
+              "id": "3fb391acd6a241c593f684237acc9bbb",
+              "title": "",
+              "kind": "scene",
+              "children": [],
+              "notes": "",
+              "include_in_export": true
+            }
+          ],
+          "notes": "",
+          "include_in_export": true
+        },
+        {
+          "id": "49fedae239b543a8aa400b35bfd374a4",
+          "title": "Capítulo 2",
+          "kind": "chapter",
+          "children": [
+            {
+              "id": "d99ae34d88294589b7b0d6a678255151",
+              "title": "",
+              "kind": "scene",
+              "children": [],
+              "notes": "",
+              "include_in_export": true
+            }
+          ],
+          "notes": "",
+          "include_in_export": true
+        }
+      ],
+      "notes": "",
+      "include_in_export": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+[workspace]
+members = [
+    "crates/signatura-core",
+    "src-tauri",
+]
+exclude = [
+    "crates/cli",
+    "crates/core",
+    "crates/shared",
+    "crates/ui",
+    "examples/starter_project",
+]
+package = { edition = "2021", version = "0.1.0", license = "MIT" }
+resolver = "2"

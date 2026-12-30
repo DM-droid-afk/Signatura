@@ -1,0 +1,63 @@
+# Signatura · signatura.toml
+# Libro: Prueba
+# Este archivo es portable y legible; puedes versionarlo con Git.
+
+[project]
+schema_version = 1
+id = "84a7a411d1e940eda965768b18707d5b"
+template_id = "novela_clasica"
+created_at = "2026-12-30T01:27:39Z"
+updated_at = "2026-12-30T01:30:05Z"
+outline_file = "outline.json"
+chapters_dir = "chapters"
+
+[book]
+title = "Prueba"
+subtitle = ""
+author = "DM"
+publisher = ""
+year = 2026
+language = "es"
+isbn = ""
+description = ""
+
+[design.page]
+size = "kdp5_5x8_5"
+custom_width_mm = 152.4
+custom_height_mm = 228.6
+margin_top_mm = 20.0
+margin_bottom_mm = 22.0
+margin_inside_mm = 19.0
+margin_outside_mm = 14.0
+gutter_mm = 3.0
+mirror_margins = true
+
+[design.typography]
+body_font = "EB Garamond"
+heading_font = "EB Garamond"
+mono_font = "JetBrains Mono"
+body_size_pt = 11.5
+line_height = 1.48
+paragraph_spacing_em = 0.0
+first_line_indent_em = 1.5
+justify = true
+hyphenate = true
+chapter_title_align = "center"
+
+[design.header_footer]
+show_header = true
+even_header = "book_title"
+odd_header = "chapter_title"
+show_page_number = true
+roman_preliminaries = true
+restart_page_at_body = true
+hide_chapter_first_page = true
+
+[design.cover]
+background = "ink"
+background_image = ""
+layers = []
+
+[design.citations]
+style = "apa7"
+show_bibliography = true

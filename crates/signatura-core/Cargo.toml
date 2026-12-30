@@ -1,0 +1,21 @@
+[package]
+name = "signatura-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Núcleo local-first de Signatura: proyectos, documentos y composición tipográfica con Typst."
+
+[dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+toml = "0.8"
+typst = "0.15.1"
+typst-kit = { version = "0.15.1", features = ["embedded-fonts", "scan-fonts"] }
+typst-layout = "0.15.1"
+typst-pdf = "0.15.1"
+typst-render = "0.15.1"
+uuid = { version = "1", features = ["v4"] }
